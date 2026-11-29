@@ -7,7 +7,7 @@ export type AuthUser = { id: string; email?: string; role: "super_admin" };
 
 export type AuthResult =
   | { ok: true; user: AuthUser }
-  | { ok: false; status: 401 | 403; reason: string };
+  | { ok: false; status: 401 | 403 | 503; reason: string };
 
 /** The small slice of the supabase-js client we use. Tests supply a fake. */
 export type AuthClient = {
@@ -25,6 +25,17 @@ export type RequireSuperAdminOptions = {
   supabaseUrl: string;
   anonKey: string;
   createClientFn?: CreateClientFn;
+  /** fetch used by supabase-js. Default: global fetch with a 5 s timeout (Rook §3.1 step 4). */
+  fetchFn?: typeof fetch;
+};
+
+export const AUTH_TIMEOUT_MS = 5000;
+
+/** Global fetch with an AbortSignal timeout, resolved at call time so tests can stub globalThis.fetch. */
+export const timeoutFetch: typeof fetch = (input, init) => {
+  const timeout = AbortSignal.timeout(AUTH_TIMEOUT_MS);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  return globalThis.fetch(input, { ...init, signal });
 };
 
 const MAX_TOKEN_LENGTH = 8192;
@@ -41,20 +52,27 @@ export function extractBearer(req: Request): string | null {
 export async function requireSuperAdmin(req: Request, opts: RequireSuperAdminOptions): Promise<AuthResult> {
   const token = extractBearer(req);
   if (!token) return { ok: false, status: 401, reason: "Sign in required." };
-  if (!opts.supabaseUrl || !opts.anonKey) return { ok: false, status: 401, reason: "Sign-in is not configured." };
+  if (!opts.supabaseUrl || !opts.anonKey) return { ok: false, status: 503, reason: "Sign-in is not configured." };
 
   const make: CreateClientFn = opts.createClientFn ?? (createClient as unknown as CreateClientFn);
   let result: Awaited<ReturnType<AuthClient["auth"]["getUser"]>>;
   try {
     // No session persistence or token refresh: a function call is stateless.
-    const supabase = make(opts.supabaseUrl, opts.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const supabase = make(opts.supabaseUrl, opts.anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: opts.fetchFn ?? timeoutFetch },
+    });
     // Validates the JWT against the Supabase Auth server (not just its signature).
     result = await supabase.auth.getUser(token);
   } catch {
-    // Treated as not signed in (fail closed). The caller may log "auth check failed" without the token.
-    return { ok: false, status: 401, reason: "Could not verify your session." };
+    // Fail closed: no access. 503 (not 401) so the browser doesn't drop a good session during an outage
+    // (api.md check 3, Rook §3.1 step 4). The caller logs "auth_unavailable" without the token.
+    return { ok: false, status: 503, reason: "Could not verify your session." };
   }
 
+  // supabase-js returns network failures, timeouts and 5xx as AuthRetryableFetchError (auth-js 2.119 lib/fetch.js).
+  if (result.error && (result.error as { name?: string }).name === "AuthRetryableFetchError")
+    return { ok: false, status: 503, reason: "Could not verify your session." };
   const user = result.data?.user;
   if (result.error || !user) return { ok: false, status: 401, reason: "Your session is not valid. Sign in again." };
 

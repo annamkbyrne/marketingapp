@@ -45,11 +45,14 @@ export type ClaudeClientOptions = {
   maxRetries?: number;
 };
 
+export const DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com";
+
 export function makeClient(opts: ClaudeClientOptions): Anthropic {
   if (!opts.apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
   return new Anthropic({
     apiKey: opts.apiKey,
-    ...(opts.baseURL ? { baseURL: opts.baseURL } : {}),
+    // ALWAYS explicit (Quinn, Wave 2; Rook T16): without it the SDK reads ANTHROPIC_BASE_URL from the env on its own.
+    baseURL: opts.baseURL || DEFAULT_ANTHROPIC_BASE_URL,
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
     ...(opts.maxRetries !== undefined ? { maxRetries: opts.maxRetries } : {}),
   });
@@ -168,7 +171,8 @@ export type ChatTurnStatus =
   | "refused" //     stop_reason refusal
   | "truncated" //   max_tokens or context window reached
   | "handoff" //     deadline reached (or pause_turn); continue in a background job with `convo`
-  | "turn_limit"; // maxTurns reached
+  | "turn_limit" // maxTurns reached
+  | "budget"; //     beforeTurn() said stop (daily token budget reached) before a model call
 
 export type ChatTurnResult = {
   status: ChatTurnStatus;
@@ -177,6 +181,18 @@ export type ChatTurnResult = {
   usage: TokenUsage;
   proposalIds: string[];
 };
+
+/** A read-only extra tool (Quinn, Wave 2: list_files / read_file per api.md). `run` returns the tool_result text. */
+export type ExtraTool = {
+  tool: Anthropic.Tool;
+  /** Throw ToolInputError for a message that is safe to show the model; any other throw becomes a generic error. */
+  run: (input: unknown) => Promise<string>;
+};
+
+export class ToolInputError extends Error {}
+
+/** At most this many tool calls are run from one model response; the rest get is_error. */
+export const MAX_TOOL_CALLS_PER_RESPONSE = 10;
 
 export type ChatTurnDeps = {
   client: Pick<Anthropic, "messages">;
@@ -193,6 +209,12 @@ export type ChatTurnDeps = {
   deadlineMs?: number;
   now?: () => number;
   signal?: AbortSignal;
+  /** Extra read-only tools, offered after propose_changes. */
+  extraTools?: ExtraTool[];
+  /** Called before EVERY model call; return false to stop with status "budget" (Rook §3.4). */
+  beforeTurn?: () => Promise<boolean>;
+  /** Called after every model response with that response's usage (for the daily budget record). */
+  onUsage?: (turnUsage: TokenUsage) => Promise<void> | void;
 };
 
 const MAX_TOKENS = 16000;
@@ -212,13 +234,23 @@ export async function streamChatTurn(
   // output_config is passed through an untyped spread so a pinned SDK whose types lag the API still compiles.
   const extra: Record<string, unknown> = { output_config: { effort: deps.effort ?? "medium" } };
 
+  const extraTools = deps.extraTools ?? [];
+  const tools: Anthropic.Tool[] = [
+    // The cache marker goes on the LAST tool, so it covers every tool definition.
+    ...[proposeChangesTool, ...extraTools.map((t) => t.tool)].map((t, i, all) => {
+      const { cache_control: _omit, ...rest } = t;
+      return i === all.length - 1 ? { ...rest, cache_control: { type: "ephemeral" as const } } : rest;
+    }),
+  ];
+
   for (let turn = 0; turn < (deps.maxTurns ?? 8); turn++) {
+    if (deps.beforeTurn && !(await deps.beforeTurn())) return finish("budget");
     const stream = deps.client.messages.stream(
       {
         model,
         max_tokens: MAX_TOKENS,
         system: [{ type: "text", text: deps.system, cache_control: { type: "ephemeral" } }],
-        tools: [proposeChangesTool],
+        tools,
         tool_choice: { type: "auto" }, // forced any/tool returns 400 on Opus 5.5 and Sonnet 5.5
         messages: convo,
         ...extra,
@@ -228,10 +260,17 @@ export async function streamChatTurn(
     stream.on("text", deps.onText);
     const msg = await stream.finalMessage(); // typed SDK errors propagate; the caller maps them with toSafeError
 
-    usage.inputTokens += msg.usage.input_tokens;
-    usage.outputTokens += msg.usage.output_tokens;
-    usage.cacheReadInputTokens += msg.usage.cache_read_input_tokens ?? 0;
-    usage.cacheCreationInputTokens += msg.usage.cache_creation_input_tokens ?? 0;
+    const turnUsage: TokenUsage = {
+      inputTokens: msg.usage.input_tokens,
+      outputTokens: msg.usage.output_tokens,
+      cacheReadInputTokens: msg.usage.cache_read_input_tokens ?? 0,
+      cacheCreationInputTokens: msg.usage.cache_creation_input_tokens ?? 0,
+    };
+    usage.inputTokens += turnUsage.inputTokens;
+    usage.outputTokens += turnUsage.outputTokens;
+    usage.cacheReadInputTokens += turnUsage.cacheReadInputTokens;
+    usage.cacheCreationInputTokens += turnUsage.cacheCreationInputTokens;
+    await deps.onUsage?.(turnUsage);
 
     convo.push({ role: "assistant", content: msg.content }); // keep thinking blocks as returned
 
@@ -242,8 +281,13 @@ export async function streamChatTurn(
     if (msg.stop_reason !== "tool_use") return finish("done");
 
     const results: Anthropic.ToolResultBlockParam[] = [];
+    let calls = 0;
     for (const block of msg.content) {
       if (block.type !== "tool_use") continue;
+      if (++calls > MAX_TOOL_CALLS_PER_RESPONSE) {
+        results.push({ type: "tool_result", tool_use_id: block.id, content: "Too many tool calls in one turn. Make fewer calls.", is_error: true });
+        continue;
+      }
       const result = await runTool(block, deps);
       if (result.id) proposalIds.push(result.id);
       results.push(result.block);
@@ -263,7 +307,15 @@ async function runTool(
   const fail = (content: string) => ({
     block: { type: "tool_result", tool_use_id: block.id, content, is_error: true } as Anthropic.ToolResultBlockParam,
   });
-  if (block.name !== PROPOSE_TOOL_NAME) return fail(`Unknown tool: ${block.name}`);
+  if (block.name !== PROPOSE_TOOL_NAME) {
+    const extra = deps.extraTools?.find((t) => t.tool.name === block.name);
+    if (!extra) return fail(`Unknown tool: ${block.name.slice(0, 64)}`);
+    try {
+      return { block: { type: "tool_result", tool_use_id: block.id, content: await extra.run(block.input) } };
+    } catch (e) {
+      return fail(e instanceof ToolInputError ? e.message : "The tool failed. Try again.");
+    }
+  }
 
   const input = parseProposeInput(block.input);
   if (!input) return fail("Invalid input: need summary and files with path, action and content.");

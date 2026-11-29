@@ -1,0 +1,126 @@
+// _lib/config.ts: the ONLY place that reads process.env for the console functions (owner: Quinn).
+// Security rules (docs/security/console-threat-model.md §3.5, T16; Atlas's Wave 2 decision):
+// - ANTHROPIC_BASE_URL and GITHUB_API_URL are honoured ONLY when ALLOW_TEST_OVERRIDES === "1" AND the deploy
+//   context is not production (env CONTEXT and context.deploy.context both checked). Otherwise the fixed
+//   production URLs are used and "override_ignored" is logged with the variable NAME only.
+// - The Anthropic baseURL is ALWAYS explicit, so the SDK never falls back to reading ANTHROPIC_BASE_URL itself.
+// - Honoured overrides must be https:, or http: on localhost / 127.0.0.1 / [::1]. Anything else is a config error.
+// - SUPABASE_URL must be https://<ref>.supabase.co (or SUPABASE_CUSTOM_DOMAIN, https, exact). When overrides
+//   are allowed, http://localhost or 127.0.0.1 (with port and path) is also accepted for the local mocks.
+//   Invalid → `supabase: null` and endpoints answer 503 (fail closed).
+import { logEvent } from "./http";
+
+export const PROD_ANTHROPIC_URL = "https://api.anthropic.com";
+export const PROD_GITHUB_API_URL = "https://api.github.com";
+export const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
+
+export type Env = Record<string, string | undefined>;
+export type DeployCtx = { deploy?: { context?: string } } | undefined;
+
+export type AppConfig = {
+  overridesAllowed: boolean;
+  anthropic: { apiKey: string | null; baseURL: string };
+  github: { token: string | null; repo: string | null; branch: string; apiUrl: string };
+  /** null when SUPABASE_URL / SUPABASE_ANON_KEY are missing or invalid (fail closed). */
+  supabase: { url: string; anonKey: string } | null;
+  dailyTokenBudget: number;
+  /** Optional defense in depth (T5): if set, the user id must also be in this list. */
+  consoleOwnerIds: string[] | null;
+};
+
+export class ConfigError extends Error {
+  constructor(public readonly variable: string) {
+    super(`Invalid configuration: ${variable}`); // name only, never the value
+    this.name = "ConfigError";
+  }
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** An honoured override must be https, or plain http on a loopback host. Throws ConfigError otherwise. */
+export function validateOverrideUrl(name: string, raw: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new ConfigError(name);
+  }
+  if (u.username || u.password) throw new ConfigError(name);
+  if (u.protocol === "https:") return raw.replace(/\/+$/, "");
+  if (u.protocol === "http:" && LOCAL_HOSTS.has(u.hostname)) return raw.replace(/\/+$/, "");
+  throw new ConfigError(name);
+}
+
+export function overridesAllowed(env: Env, ctx?: DeployCtx): boolean {
+  return env.ALLOW_TEST_OVERRIDES === "1" && env.CONTEXT !== "production" && ctx?.deploy?.context !== "production";
+}
+
+// Project refs are lowercase alphanumerics (20 today). Pinned to *.supabase.co; Rook's fallback pattern.
+const SUPABASE_PROD = /^https:\/\/[a-z0-9-]{1,63}\.supabase\.co$/;
+
+function supabaseUrlOk(url: string, env: Env, allowed: boolean): boolean {
+  if (SUPABASE_PROD.test(url)) return true;
+  const custom = env.SUPABASE_CUSTOM_DOMAIN?.trim().replace(/\/+$/, "");
+  if (custom && custom.startsWith("https://") && url === custom) return true;
+  if (allowed) {
+    try {
+      const u = new URL(url);
+      return u.protocol === "http:" && LOCAL_HOSTS.has(u.hostname) && !u.username && !u.password;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function override(name: string, env: Env, allowed: boolean, prod: string): string {
+  const raw = env[name]?.trim();
+  if (!raw) return prod;
+  if (!allowed) {
+    logEvent({ fn: "config", reason: "override_ignored", variable: name });
+    return prod;
+  }
+  return validateOverrideUrl(name, raw);
+}
+
+/**
+ * Read and validate the environment. Throws ConfigError only for a bad honoured override (a test/local
+ * misconfiguration); everything else degrades to `null` fields that the endpoints turn into 503.
+ */
+export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
+  const allowed = overridesAllowed(env, ctx);
+
+  const supaUrl = env.SUPABASE_URL?.trim().replace(/\/+$/, "") ?? "";
+  const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? "";
+  let supabase: AppConfig["supabase"] = null;
+  if (supaUrl && anonKey) {
+    if (supabaseUrlOk(supaUrl, env, allowed)) supabase = { url: supaUrl, anonKey };
+    else logEvent({ fn: "config", reason: "config_invalid", variable: "SUPABASE_URL" });
+  }
+
+  const repo = env.GITHUB_REPO?.trim() ?? "";
+  const repoOk = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo);
+  if (repo && !repoOk) logEvent({ fn: "config", reason: "config_invalid", variable: "GITHUB_REPO" });
+  const branch = env.GITHUB_BRANCH?.trim() || "main";
+  const branchOk = /^[A-Za-z0-9._-]{1,100}$/.test(branch);
+  if (!branchOk) logEvent({ fn: "config", reason: "config_invalid", variable: "GITHUB_BRANCH" });
+
+  const budgetRaw = Number(env.DAILY_TOKEN_BUDGET);
+  const dailyTokenBudget = Number.isFinite(budgetRaw) && budgetRaw > 0 ? Math.floor(budgetRaw) : DEFAULT_DAILY_TOKEN_BUDGET;
+
+  const ids = (env.CONSOLE_OWNER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
+  return {
+    overridesAllowed: allowed,
+    anthropic: { apiKey: env.ANTHROPIC_API_KEY?.trim() || null, baseURL: override("ANTHROPIC_BASE_URL", env, allowed, PROD_ANTHROPIC_URL) },
+    github: {
+      token: env.GITHUB_TOKEN?.trim() || null,
+      repo: repoOk ? repo : null,
+      branch: branchOk ? branch : "main",
+      apiUrl: override("GITHUB_API_URL", env, allowed, PROD_GITHUB_API_URL),
+    },
+    supabase,
+    dailyTokenBudget,
+    consoleOwnerIds: ids.length ? ids : null,
+  };
+}

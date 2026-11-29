@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
+    "@astrojs/markdown-satteri": "0.4.10",
     "@netlify/blobs": "11.1.12",
     "@netlify/functions": "6.1.2",
     "@supabase/supabase-js": "2.119.2",

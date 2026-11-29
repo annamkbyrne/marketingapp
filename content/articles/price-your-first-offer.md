@@ -34,7 +34,9 @@ Ask: what changes for them once they have this result? Think in their terms. Tim
 
 Do not reach for a big number to impress anyone. Use only what you know is true for your clients.
 
-TODO(owner): add one real example from your own work of what a result was worth to a client. Use only facts you can stand behind.
+Think of one client you have worked with and what their result was worth to them.
+
+<!-- TODO(owner): add one real example from your own work of what a result was worth to a client. Use only facts you can stand behind. -->
 
 ## Step 3: Write the reason, then pick the number
 
@@ -46,7 +48,9 @@ Then pick the number. If you cannot finish the sentence, the number is not ready
 
 Hours are what you spend. They are not what your client gets. Pricing by hours makes you earn less as you get faster, and it makes the client count your time instead of their result.
 
-TODO(owner): add a short story of a time you priced by hours and what you changed.
+Check your own offers. Do any still charge by the hour?
+
+<!-- TODO(owner): add a short story of a time you priced by hours and what you changed. -->
 
 ## Do this today
 

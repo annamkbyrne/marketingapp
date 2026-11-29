@@ -23,7 +23,10 @@ describe("requireSuperAdmin", () => {
     const r = await requireSuperAdmin(req("bearer tok123"), f.opts);
     expect(r).toEqual({ ok: true, user: { id: "u1", email: "o@x.test", role: "super_admin" } });
     expect(getUser).toHaveBeenCalledWith("tok123");
-    expect(f.createClientFn).toHaveBeenCalledWith("https://p.supabase.test", "anon", { auth: { persistSession: false, autoRefreshToken: false } });
+    expect(f.createClientFn).toHaveBeenCalledWith("https://p.supabase.test", "anon", {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { fetch: expect.any(Function) },
+    });
   });
 
   it("403 for a valid user with another role or none", async () => {
@@ -45,17 +48,23 @@ describe("requireSuperAdmin", () => {
     expect(await requireSuperAdmin(req("Bearer t"), b.opts)).toMatchObject({ ok: false, status: 401 });
   });
 
-  it("fails closed (401) when getUser or createClient throws, without echoing the token or error", async () => {
+  // Changed by Quinn (Wave 2): api.md check 3 and Rook §3.1 want 503 for an unreachable auth server. Still fail closed.
+  it("fails closed (503, never ok) when getUser or createClient throws, without echoing the token or error", async () => {
     const f = fake(async () => { throw new Error("ECONNRESET tok-secret"); });
     const r = await requireSuperAdmin(req("Bearer tok-secret"), f.opts);
-    expect(r).toMatchObject({ ok: false, status: 401 });
+    expect(r).toMatchObject({ ok: false, status: 503 });
     expect(JSON.stringify(r)).not.toContain("tok-secret");
     const boom = await requireSuperAdmin(req("Bearer t"), { supabaseUrl: "u", anonKey: "k", createClientFn: () => { throw new Error("bad url"); } });
-    expect(boom).toMatchObject({ ok: false, status: 401 });
+    expect(boom).toMatchObject({ ok: false, status: 503 });
   });
 
-  it("401 when configuration is missing", async () => {
-    expect(await requireSuperAdmin(req("Bearer t"), { supabaseUrl: "", anonKey: "" })).toMatchObject({ ok: false, status: 401 });
+  it("503 when supabase-js reports a retryable fetch error (network down, timeout, 5xx)", async () => {
+    const f = fake(async () => ({ data: { user: null }, error: { name: "AuthRetryableFetchError", message: "fetch failed" } as any }));
+    expect(await requireSuperAdmin(req("Bearer t"), f.opts)).toMatchObject({ ok: false, status: 503 });
+  });
+
+  it("503 when configuration is missing", async () => {
+    expect(await requireSuperAdmin(req("Bearer t"), { supabaseUrl: "", anonKey: "" })).toMatchObject({ ok: false, status: 503 });
   });
 });
 
