@@ -8,21 +8,22 @@ Astro copies `public/` to the `dist/` root unchanged.
 Icons: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (mark at scale 1.0, inside the safe circle), all rendered from Sable's SVG (visual-spec §4: open journal under a gold sun), plus `apple-touch-icon-180.png` linked from pages.
 Screenshots are not set yet (Android's richer install UI wants them): add real ones once the visuals are final.
 
-## Cache table (`sw.js`, VERSION `v1`)
+## Cache table (`sw.js`, VERSION `v2`)
 | Request | Strategy | Cache |
 |---|---|---|
-| Install precache: `/`, `/offline/`, `/manifest.webmanifest`, 3 icons | precache | `shell-v1` |
-| Navigations (pages, `/library/<slug>/`) | stale-while-revalidate, query string ignored, fall back to `/offline/` | `pages-v1` (max 60) |
-| `/content/index.json`, `/manifest.webmanifest` | stale-while-revalidate | `pages-v1` |
-| `/_astro/*` (hashed) | cache-first | `assets-v1` (max 80) |
-| `/scripts/*`, `/icons/*`, `/fonts/*` (unhashed) | stale-while-revalidate | `assets-v1` |
+| Install precache: `/`, `/library/`, `/resources/`, `/offline/`, `/manifest.webmanifest`, 3 icons | precache | `shell-v2` |
+| Navigations (pages, `/library/<slug>/`) | stale-while-revalidate, query string ignored, fall back to `/offline/` | `pages-v2` (max 60) |
+| `/content/index.json`, `/manifest.webmanifest` | stale-while-revalidate | `pages-v2` |
+| `/_astro/*` (hashed) | cache-first | `assets-v2` (max 80) |
+| `/scripts/*`, `/icons/*`, `/fonts/*` (unhashed) | stale-while-revalidate | `assets-v2` |
+| `/pagefind/*` (search index, wasm, chunks) | stale-while-revalidate | `pagefind-v2` (max 150) |
 | `/files/*` | network-only; served from `downloads` only if saved | `downloads` (not versioned) |
 | `/api/*`, `/agents*`, `/console/*`, `/login*` | not intercepted, never cached | none |
 | Any request with an `Authorization` header | not intercepted, never cached | none |
 | Any cross-origin request (Supabase auth, etc.) | not intercepted | none |
 | Non-GET | not intercepted | none |
 
-Lifecycle: `activate` deletes every cache not in `{shell, pages, assets, downloads}` and claims clients. `skipWaiting` runs only on a page message `{type:"skipWaiting"}`. Bump `VERSION` when the precache list changes. Only `basic`, non-redirected, 200 responses are stored.
+Lifecycle: `activate` deletes every cache not in `{shell, pages, assets, pagefind, downloads}` and claims clients. `skipWaiting` runs only on a page message `{type:"skipWaiting"}`. Bump `VERSION` when the precache list changes (v2: added `/library/`, `/resources/` and the pagefind cache). The cache name `downloads` is fixed: `src/scripts/library.js` reads it for the saved badges. Only `basic`, non-redirected, 200 responses are stored.
 
 Save for offline: page posts `{type:"save-for-offline", url:"/files/x.pdf"}` (or use `<button data-save-offline="/files/x.pdf">`); the worker fetches and stores it in `downloads` and replies `{type:"save-for-offline-result", url, ok}`. `{type:"remove-from-offline", url}` deletes it. Only same-origin `/files/*` is accepted. The library is public in v1 (no member gate), so saved copies are fine; revisit if gating returns.
 

@@ -46,9 +46,11 @@ It is also easier to deliver more than once. Once the result is clear, you can b
 
 ## Real examples
 
-TODO(owner): add two real offers from your own work, one described by hours and the same one rewritten as a result.
+Take one of your own offers and write it both ways: once by hours, once by result. Compare how they sound.
 
-TODO(owner): add one sentence on how clients reacted when you changed the wording. Only use what actually happened.
+<!-- TODO(owner): add two real offers from your own work, one described by hours and the same one rewritten as a result. -->
+
+<!-- TODO(owner): add one sentence on how clients reacted when you changed the wording. Only use what actually happened. -->
 
 ## Do this today
 

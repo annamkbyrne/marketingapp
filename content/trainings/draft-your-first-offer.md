@@ -44,7 +44,9 @@ Write the reason before the number. If you want more help with the price, the ar
 
 ## Worked example
 
-TODO(owner): add one real offer you have written, with the result, the three things included and your reason. Use only your own facts.
+A strong draft names the result, lists three things included, and gives the reason for the price. Check yours against those three.
+
+<!-- TODO(owner): add one real offer you have written, with the result, the three things included and your reason. Use only your own facts. -->
 
 ## Review it
 

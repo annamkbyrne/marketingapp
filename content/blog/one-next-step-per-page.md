@@ -36,7 +36,9 @@ Do the same with your own work. After a call, an email or a worksheet, tell the 
 
 ## My story
 
-TODO(owner): add a short, true story about a time you gave a client too many options, or one clear step, and what happened. Do not add numbers you cannot back up.
+Think of a time you gave a client several options. Did they pick one, or go quiet?
+
+<!-- TODO(owner): add a short, true story about a time you gave a client too many options, or one clear step, and what happened. Do not add numbers you cannot back up. -->
 
 ## Pick yours now
 

@@ -1,17 +1,19 @@
 // The Solo Journal service worker. Strategy table: docs/design/pwa-spec.md.
 // Bump VERSION only when the precache list changes; hashed /_astro/* files are cached at runtime.
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL = `shell-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
+const PAGEFIND = `pagefind-${VERSION}`;
 const DOWNLOADS = "downloads"; // user-saved files; not versioned so a deploy never wipes them
-const KEEP = new Set([SHELL, PAGES, ASSETS, DOWNLOADS]);
+const KEEP = new Set([SHELL, PAGES, ASSETS, PAGEFIND, DOWNLOADS]);
 const SHELL_FILES = [
-  "/", "/offline/", "/manifest.webmanifest",
+  "/", "/library/", "/resources/", "/offline/", "/manifest.webmanifest",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon-180.png",
 ];
 const MAX_ASSETS = 80;
 const MAX_PAGES = 60;
+const MAX_PAGEFIND = 150;
 
 self.addEventListener("install", (event) => {
   // Not skipWaiting here: the page asks for it when the user taps "Reload".
@@ -91,6 +93,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Search index chunks: stale-while-revalidate so search keeps working offline once it has been used.
+  if (url.pathname.startsWith("/pagefind/")) {
+    event.respondWith(staleWhileRevalidate(event, req, PAGEFIND, MAX_PAGEFIND));
+    return;
+  }
+
   if (url.pathname === "/content/index.json" || url.pathname === "/manifest.webmanifest") {
     event.respondWith(staleWhileRevalidate(event, req, PAGES));
   }
@@ -112,10 +120,10 @@ async function navigation(event, req, url) {
   return (await network) || (await caches.match("/offline/")) || Response.error();
 }
 
-async function staleWhileRevalidate(event, req, name) {
+async function staleWhileRevalidate(event, req, name, max) {
   const cache = await caches.open(name);
   const cached = await cache.match(req);
-  const network = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => null);
+  const network = fetch(req).then((res) => { if (res.ok) { event.waitUntil(cache.put(req, res.clone()).then(() => max && trim(cache, max))); } return res; }).catch(() => null);
   if (cached) { event.waitUntil(network); return cached; }
   return (await network) || Response.error();
 }

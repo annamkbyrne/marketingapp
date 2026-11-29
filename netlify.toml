@@ -1,11 +1,16 @@
 # The Solo Journal: static Astro site + Netlify Functions. No edge functions (the library is public in v1).
-# This file is public. NO secrets and no [build.environment] / [context.*.environment] blocks:
-# variables here do not reach functions. Set env vars in the Netlify UI with Functions scope.
+# This file is public. NO secrets here. The only [build.environment] entry is NODE_VERSION (not a secret).
+# Variables in this file do not reach functions: set env vars in the Netlify UI with Functions scope.
 # Owner: netlify-engineer. CSP and header changes need security-expert sign-off.
 
 [build]
   command = "npm run build"   # astro build && pagefind --site dist
   publish = "dist"
+
+# Build with Node 22 (package.json engines says >=22). Chosen over .nvmrc so the version lives in one
+# reviewed file next to the build command. Build-time only; functions pick their runtime separately.
+[build.environment]
+  NODE_VERSION = "22"
 
 [functions]
   directory = "netlify/functions"
@@ -29,9 +34,16 @@
 [[headers]]
   for = "/*"
   [headers.values]
-    # TODO(Rook): confirm connect-src for Supabase (https://*.supabase.co) and whether wss:// is needed.
-    # Astro may emit small inline scripts/styles: Remy to confirm; prefer external files over loosening script-src.
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
+    # CSP notes:
+    # - script-src 'self': the build emits NO inline scripts (assetsInlineLimit = 0), so no 'unsafe-inline'
+    #   or hashes are needed for scripts.
+    # - script-src 'wasm-unsafe-eval': Pagefind search loads a WebAssembly module (/pagefind/*.wasm). Without
+    #   this keyword the browser refuses to compile it and search fails. It allows WebAssembly compilation
+    #   ONLY; it does not allow eval() or new Function() for JavaScript. (Rook reviews.)
+    # - style-src 'unsafe-inline': inline styles (style="" attributes and Astro scoped <style>) stay covered here.
+    # - connect-src 'self' https://*.supabase.co is the v1 default. The README tells the owner how to pin it
+    #   to the project's exact host. TODO(Rook): confirm whether wss:// is needed.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"

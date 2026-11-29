@@ -38,7 +38,9 @@ The quick reply is nice. The clear plan is useful. But the first invoice changed
 
 So the sentence might be: "I help new freelancers get their first invoice out."
 
-TODO(owner): replace this example with a real one from your own clients. Keep it true and use no numbers you cannot back up.
+Now try it with one client you have worked with. What did they thank you for?
+
+<!-- TODO(owner): replace this example with a real one from your own clients. Keep it true and use no numbers you cannot back up. -->
 
 ## Do this now
 
