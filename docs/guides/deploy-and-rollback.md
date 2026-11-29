@@ -23,19 +23,17 @@ For Supabase, follow [Supabase setup](supabase-setup.md) first. The site's sign-
 - An Anthropic Console account with billing turned on.
 - A password manager.
 
-## Part 1: Fork the repo
+## Part 1: Check the repo
 
-1. Open the Solo Journal repo on GitHub.
-2. Select **Fork**.
-3. Choose your own account.
-4. Note the full name of your fork, in the form `your-name/repo-name`. You need it in Part 3.
+1. Open [`annamkbyrne/marketingapp`](https://github.com/annamkbyrne/marketingapp) on GitHub.
+2. Check that you can see it. You will connect this existing repo in Part 2. You do not need a fork.
 
 ## Part 2: Connect the repo to Netlify
 
 1. Sign in to [Netlify](https://app.netlify.com/).
 2. Select **Add new project**, then **Import an existing project**.
-3. Select **GitHub**. Approve the Netlify app for your GitHub account. Choose **Only select repositories** and pick your fork.
-4. Select your fork in the list.
+3. Select **GitHub**. Approve the Netlify app for your GitHub account. If asked, choose **Only select repositories** and pick `annamkbyrne/marketingapp`.
+4. Select `annamkbyrne/marketingapp` in the list.
 5. Check the build settings. They come from `netlify.toml` in the repo:
 
    | Setting | Value |
@@ -64,11 +62,13 @@ For each variable:
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Yes | The key from Part 5 |
 | `GITHUB_TOKEN` | Yes | The token from Part 4 |
-| `GITHUB_REPO` | No | Your fork, `your-name/repo-name`. Using the default `annamkbyrne/marketingapp` sends agent work to someone else's repo. |
+| `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
 | `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. See [Supabase setup](supabase-setup.md), Part 2. |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase anon (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. The most Claude tokens the console may use in one UTC day. Leave it out to use `2000000`. |
+
+If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
 
 **Never set these in Netlify.** They are for tests only: `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL`, `GITHUB_API_URL`. If you find one, delete it.
 
@@ -84,9 +84,9 @@ Use a fine-grained token that can reach only your repo. Do not use a classic tok
 2. Scroll to **Developer settings**, then **Personal access tokens**, then **Fine-grained tokens**.
 3. Select **Generate new token**.
 4. **Token name:** `solo-journal-netlify`.
-5. **Resource owner:** the account that owns your fork.
+5. **Resource owner:** `annamkbyrne`, the account that owns the repo.
 6. **Expiration:** **90 days**. Put the renewal date in your calendar now.
-7. **Repository access:** **Only select repositories**. Choose your fork.
+7. **Repository access:** **Only select repositories**. Choose `annamkbyrne/marketingapp`.
 8. **Permissions** > **Repository permissions**:
    - **Contents:** **Read and write**.
    - **Metadata:** **Read-only**. GitHub sets this one for you.

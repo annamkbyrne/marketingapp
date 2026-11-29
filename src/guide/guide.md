@@ -20,22 +20,20 @@ Screens change over time. If a button name differs, look for the closest match i
 ## 1. Copy the code from GitHub
 
 1. Open the [Solo Journal repo on GitHub](https://github.com/annamkbyrne/marketingapp).
-2. Select **Fork**.
-3. Choose your own account.
-4. Check that the new repo appears under your account name.
+2. Check that you can see the repo. Its name is `annamkbyrne/marketingapp`. You will connect this repo in step 2.
 
 ## 2. Create the site on Netlify
 
 1. Sign in to [Netlify](https://app.netlify.com/).
 2. Select **Add new project**, then **Import an existing project**.
-3. Choose **GitHub**, then select your fork.
+3. Choose **GitHub**, then select `annamkbyrne/marketingapp`.
 4. Check the build settings: build command `npm run build`, publish directory `dist`.
 5. If Netlify starts a deploy now, let it run. It may fail until the variables are in place. That is expected. Steps 3 to 7 fix it.
 
 ## 3. Add your environment variables
 
 1. In Netlify, open **Project configuration**, then **Environment variables**.
-2. Add `GITHUB_REPO` with the value `your-name/marketingapp`, using your fork's name.
+2. Add `GITHUB_REPO` with the value `annamkbyrne/marketingapp`. If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
 3. Add `GITHUB_BRANCH` with the value `main`.
 4. Set the scope of each variable to **Functions** only. Never choose **Builds**.
 5. Add the rest as you get them in steps 4, 5 and 6: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GITHUB_TOKEN` and `ANTHROPIC_API_KEY`.
@@ -63,7 +61,7 @@ The full steps, including Google sign-in, are in the [Supabase setup guide](http
 1. On GitHub, open **Settings**, then **Developer settings**, then **Personal access tokens**, then **Fine-grained tokens**.
 2. Select **Generate new token**.
 3. Set **Expiration** to 90 days.
-4. Under **Repository access**, select **Only select repositories**, then choose your fork.
+4. Under **Repository access**, select **Only select repositories**, then choose `annamkbyrne/marketingapp`.
 5. Under **Permissions**, set **Contents** to **Read and write**. Leave everything else off.
 6. Select **Generate token**, then copy the token.
 7. In Netlify, add `GITHUB_TOKEN` with the token as its value. Mark it as a secret.

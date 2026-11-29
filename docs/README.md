@@ -23,6 +23,17 @@ These docs are the shared context for the expert agents that will build the app.
 | [0002](adr/0002-supabase-auth-for-console.md) | Supabase Auth (auth only) for Agent Console sign-in, `super_admin` role check; owner-approved exception to "no other services" |
 | [0003](adr/0003-v1-build-decisions.md) | v1: public library, console at `/agents/`, `/api/config` runtime config, mock-friendly base URLs, `knowledge/` not console-writable, background jobs deferred |
 
+### Owner guides (`guides/`) and project log
+
+| Doc | For |
+|---|---|
+| [Supabase setup](guides/supabase-setup.md) | Creating the Supabase project, owner account, super admin role, sign-in settings |
+| [Deploy and rollback](guides/deploy-and-rollback.md) | Connecting Netlify, environment variables, GitHub token, first deploy, checks, rollback |
+| [Local development](guides/local-development.md) | Running the site and the functions on your computer, mock logins, tests |
+| [Changelog](../CHANGELOG.md) | What changed, by release (Keep a Changelog) |
+
+The owner's step-by-step guide is at [`src/guide/guide.md`](../src/guide/guide.md) and is shown on the site at `/guide/`.
+
 Each agent's own reference notes and worked examples live in [`knowledge/`](../knowledge/README.md).
 
 ## Decisions at a glance

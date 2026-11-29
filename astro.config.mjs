@@ -1,5 +1,6 @@
 import { defineConfig } from "astro/config";
-import remarkNoHtml from "./src/lib/remark-no-html.mjs";
+import { satteri } from "@astrojs/markdown-satteri";
+import { noRawHtml } from "./src/lib/no-raw-html.mjs";
 
 // Netlify sets URL (primary site URL) and DEPLOY_PRIME_URL at build time.
 // Locally, fall back to the dev server address. SITE_URL can override both.
@@ -12,7 +13,7 @@ export default defineConfig({
   build: { format: "directory" },
   devToolbar: { enabled: false },
   // No raw HTML from Markdown (threat model: frontend notes).
-  markdown: { remarkPlugins: [remarkNoHtml] },
+  markdown: { processor: satteri({ mdastPlugins: [noRawHtml] }) },
   // CSP is script-src 'self': never inline script bodies as data: URLs or inline <script>.
   vite: { build: { assetsInlineLimit: 0 } },
 });
