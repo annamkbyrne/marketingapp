@@ -1,6 +1,6 @@
 # The Solo Journal: research and design docs
 
-The Solo Journal is a mobile-first, installable web app (a PWA) where a solo business owner's clients get full access to blogs, articles, trainings and downloadable resources. It is a static site on Netlify with Netlify Functions for the few things that need a server. It also has an **Agent Console**: a password-protected page where the owner chats with the agents defined in `.claude/agents/` and approves the code or content changes they propose. An approved change is committed to GitHub, and the commit triggers a Netlify redeploy.
+The Solo Journal is a mobile-first, installable web app (a PWA) where a solo business owner's clients get full access to blogs, articles, trainings and downloadable resources. It is a static site on Netlify with Netlify Functions for the few things that need a server. It also has an **Agent Console**: an owner-only page at `/agents/` (Supabase sign-in, `super_admin` role) where the owner chats with the agents defined in `.claude/agents/` and approves the code or content changes they propose. An approved change is committed to GitHub, and the commit triggers a Netlify redeploy.
 
 These docs are the shared context for the expert agents that will build the app. Read them in order. Each one ends with its sources.
 
@@ -13,6 +13,15 @@ These docs are the shared context for the expert agents that will build the app.
 | 5 | [Testing and accessibility](05-testing-and-accessibility.md) | Unit, function, end-to-end, PWA and offline tests; WCAG 2.2 AA requirements specific to this app |
 | 6 | [Expert roster](expert-roster.md) | The agent team: 18 roles, their jobs, and the 42 skills they share |
 | 7 | [Agent brains](agent-brains.md) | Each agent's model, first name, personality and knowledge folder |
+| 8 | [API interface spec](design/api.md) | Every `/api/*` endpoint: method, path, auth, request, response, errors; the proposal record in Blobs |
+
+### Decision records (`adr/`)
+
+| ADR | Decision |
+|---|---|
+| [0001](adr/0001-static-front-end-plus-functions.md) | Static front end + Netlify Functions, no other servers |
+| [0002](adr/0002-supabase-auth-for-console.md) | Supabase Auth (auth only) for Agent Console sign-in, `super_admin` role check; owner-approved exception to "no other services" |
+| [0003](adr/0003-v1-build-decisions.md) | v1: public library, console at `/agents/`, `/api/config` runtime config, mock-friendly base URLs, `knowledge/` not console-writable, background jobs deferred |
 
 Each agent's own reference notes and worked examples live in [`knowledge/`](../knowledge/README.md).
 
@@ -20,7 +29,7 @@ Each agent's own reference notes and worked examples live in [`knowledge/`](../k
 
 - **No paid API for content.** Content is Markdown files in this repository, turned into static pages and a static JSON index at build time. Search uses [Pagefind](https://pagefind.app/) (open source, runs in the browser). [Decap CMS](https://decapcms.org/) (open source) is an optional editing UI for later. The only paid API is the Claude API, used only by the Agent Console.
 - **Static first.** Everything a client reads is static HTML, CSS, JS and files, served by Netlify's CDN and cached by a service worker for offline reading.
-- **Functions only for secrets and writes**: login, agent chat, agent jobs, proposals, approve/commit.
+- **Functions only for secrets and writes**: runtime config, agent list, agent chat, proposals, approve/commit (agent jobs deferred). Console sign-in uses Supabase Auth only (ADR 0002).
 - **Secrets never reach the browser.** The Claude API key and the GitHub token live in Netlify environment variables scoped to Functions only.
 - **Nothing is committed without a human click.** Agents can only *propose*. The Approve function re-validates every path against an allow-list and commits with a fine-grained token that can reach this one repository only.
 - **Long agent work runs in a background function** (up to 15 minutes) that writes progress to Netlify Blobs; the browser polls. Short chat turns stream within the 60-second limit.
@@ -28,7 +37,7 @@ Each agent's own reference notes and worked examples live in [`knowledge/`](../k
 
 ## Open questions for the owner
 
-1. **Member access**: one shared client password, or individual client logins? (Doc 3 recommends starting with a shared password and lists the upgrade path.)
+1. **Member access**: one shared client password, or individual client logins? (Doc 3 lists the options. In v1 the library is public until this is answered; ADR 0003.)
 2. **Netlify plan**: Netlify's built-in site Password Protection needs a Pro plan; the design in doc 3 works on the Free plan too.
 3. **What agents may change**: doc 4 proposes a starting allow-list (content, styles, page templates). Widening it is a security decision.
 
