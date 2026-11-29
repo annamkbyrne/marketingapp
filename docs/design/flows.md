@@ -1,0 +1,414 @@
+# Flows and states
+
+Author: Wren (ux-designer-apple-hig). Wave 1. For Remy (frontend) and Quinn (console). All strings are keys in `copy.md` (written as `[key]`). Paths and navigation are in `sitemap-and-navigation.md`.
+
+## 0. Rules that apply to every flow
+
+**Users.** Client: on a phone, wants to read, learn or download, often with weak signal. Owner: on a phone between calls, not a developer, wants to know exactly what will change on the site and to approve or refuse it safely.
+
+**Global rules**
+- Tap targets at least 44 x 44 CSS px; primary action in the bottom half of the screen on phones.
+- No state by colour alone: every status has a word (and an icon where useful).
+- At 200% text: layouts stack, button labels wrap, nothing is truncated or hidden, primary actions stay reachable (sticky bars grow to fit; the page scrolls, the sticky bar never exceeds 40% of the viewport height; if it would, it becomes non-sticky and sits at the end of the content).
+- Reduced motion: transitions become fades or instant; no streaming caret blink, show a static "Replying" text.
+- One sheet (`<dialog>`) at a time. Opening a second closes the first. Sheets have a visible Close or Cancel, Escape closes, focus returns to the trigger.
+- Focus: after a route or view change, move focus to the new view's `<h1>` (tabindex -1). After an action that changes content in place, move focus to the result message. Never leave focus on an element that was removed.
+- Live regions: one polite `role="status"` region (`#live-status`) and one assertive `role="alert"` region (`#live-alert`) per page, present in the DOM from load, empty. Write to them to announce. Use alert only for errors that block the user. Do not announce streaming tokens.
+- Toasts: render inside `#live-status`, stay at least 6 seconds (pause on hover or focus), have a Dismiss button, never hold the only copy of important information (the same text also appears inline).
+- Offline detection: `navigator.onLine` plus `online`/`offline` events as a hint only; a failed fetch is the truth. A banner `[offline.banner]` at the top of main, role status, appears on `offline` and disappears on `online`.
+- Errors say what happened and what to do, never a status code, never a stack trace, never the name of a secret.
+
+**State checklist (every screen below has all four):** empty, loading, error, offline.
+
+---
+
+## 1. Client flows
+
+### 1.1 First visit to Home
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Opens the URL | Home loads with hero, install card (if applicable), "New this week" | Focus at top of document; skip link first |
+| 2 | Taps "Browse the library" | Library list | Focus to Library h1 |
+| 3 | Taps an item | Item page | Focus to item h1; Back at top-left |
+
+| State | What shows |
+|---|---|
+| Empty | No items published: `[home.empty]` and the hero still shows. "Continue" card hidden |
+| Loading | Static page, no spinner. "New this week" renders from the build; if it is fetched, show 3 skeleton cards (aria-hidden) and set `aria-busy="true"` on the section |
+| Error | Index fetch fails: section replaced with `[home.new.error]` and a "Try again" button; hero still works |
+| Offline | Banner `[offline.banner]`. Cached sections show; uncached links dimmed with text `[offline.needsInternet]` |
+
+### 1.2 Install (Android and other Chromium)
+
+Entry: Home install card and footer button. Shown only after `beforeinstallprompt` fires (Chrome requires engagement first). Pip owns the event handling; this is the UX.
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Sees card "Install the app" with button `[install.android.button]` | Button is a real `<button>`; event saved, `preventDefault()` called | None (not announced on load; it is not urgent) |
+| 2 | Taps the button | Calls `prompt()`; system dialog appears | Focus returns to the button (or card) when the dialog closes |
+| 3a | Accepts | Card replaced by `[install.android.done]`; footer button hidden | Announce via `#live-status` |
+| 3b | Dismisses | Card stays; text `[install.android.later]`. Do not re-prompt this session. Chrome may throttle; if the button no longer prompts, nothing breaks | No announcement |
+
+| State | What shows |
+|---|---|
+| Empty (not installable: event never fired, or already installed) | Card not rendered. Footer link "How to install" still opens the sheet with generic instructions `[install.generic.body]` |
+| Loading | None |
+| Error | `prompt()` throws: show `[install.error]` with the generic instructions inline |
+| Offline | Install still works if the app shell is cached; otherwise button disabled with `[install.offline]` |
+
+### 1.3 Install hint (iPhone and iPad)
+
+Shown when: iOS or iPadOS user agent (including iPadOS reporting as Mac with touch), not standalone (`matchMedia('(display-mode: standalone)')` false and `navigator.standalone` not true). Never shown inside the installed app.
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Opens Home | Inline card on Home: `[install.ios.title]`, `[install.ios.body]`, button `[install.ios.button]` (opens the sheet), button `[install.dismiss]` | Card is not announced |
+| 2 | Taps "Show me how" | Medium-detent sheet: three numbered steps with Share icon described in text (`[install.ios.step1]` ...), button `[common.close]` | Focus to sheet heading; sheet labelled by its heading |
+| 3 | Closes the sheet | Sheet closes | Focus returns to the "Show me how" button |
+| 4 | Taps "Not now" on the card | Card hides; remember on device for 14 days (`localStorage`) | Focus moves to the Home h1; announce `[install.dismissed]` |
+
+Non-Safari iOS browsers (16.4+) also have Add to Home Screen from the Share menu; the same copy applies. On iOS older than 16.4, other browsers cannot install: the sheet adds `[install.ios.oldNote]` (link to open in Safari).
+
+| State | What shows |
+|---|---|
+| Empty | Already installed or dismissed: nothing. Footer "How to install" still opens the sheet |
+| Loading | None |
+| Error | None possible (static) |
+| Offline | Static text, works |
+
+### 1.4 Library: find and open
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Opens Library tab | List of items, newest first; search field at top | Focus to h1 |
+| 2 | Types in "Search the library" | After 250 ms pause, Pagefind results replace the list | Announce `[library.results.count]` ("12 results") once per pause, via `#live-status` |
+| 3 | Picks a type chip | List filters; chip has `aria-pressed` and a check mark | Announce result count |
+| 4 | Taps "Filters" | Sheet (medium) with topic, level, minutes; buttons `[library.filters.apply]`, `[library.filters.reset]`, `[common.close]` | Focus to sheet heading; on apply, sheet closes, focus returns to Filters button, announce count |
+| 5 | Taps a card | Item page | Focus to item h1 |
+
+| State | What shows |
+|---|---|
+| Empty (no content) | `[library.empty]` |
+| Empty (no matches) | `[library.noResults]` with a "Clear filters" button; focus stays in the search field |
+| Loading | Search index loads on first focus of the field: field shows `[library.loading]` (status text, not a spinner only) |
+| Error | Index failed: `[library.error]` and "Try again"; the unfiltered list from the build still shows |
+| Offline | Banner; search runs on the cached index; items not cached dimmed with `[offline.needsInternet]`; tapping one explains why in a toast (and the same text is inline) |
+
+At 200% text: chips wrap onto several lines; cards stack; Filters button is full-width.
+
+### 1.5 Item page: read, reflect, download
+
+| Step | User | System |
+|---|---|---|
+| 1 | Reads | Body, takeaways |
+| 2 | Writes in reflection box | Saved on this device on blur; status text `[item.reflection.saved]` in `#live-status` |
+| 3 | Taps "Download" on a resource card | Browser download. Label includes type and size |
+| 4 | Taps "Save for offline" | Button "Saving..." then "Saved. Remove". Toast `[item.save.done]`. Follows `knowledge/.../save-for-offline-flow.md` exactly (remove, undo, out-of-space, 200% text) |
+| 5 | Taps the next step button | Goes to `next_step.href` |
+
+| State | What shows |
+|---|---|
+| Empty | A section with no content is omitted (no empty headings) |
+| Loading | Static page |
+| Error | Download fails: `[item.download.error]`; Save fails: `[item.save.error]`; out of space: `[item.save.space]` |
+| Offline | Cached item reads. Uncached: /offline/. Download of unsaved file: button disabled with `[offline.needsInternet]` text |
+
+### 1.6 Offline fallback (/offline/)
+
+Reached when a navigation fails and the page is not cached. Shows `[offline.title]`, `[offline.body]`, links to Home and Library, button `[offline.retry]` (reloads). When the browser comes back online the page announces `[offline.backOnline]` and the button label stays the same. Focus on h1 on load.
+
+---
+
+## 2. Owner flows: Agent Console at /agents/
+
+The Console is one page with views. The view changes by swapping the content inside `<main>`; the URL stays `/agents/`; each forward move pushes a history entry; Back (system or button) pops one view. Nothing from `/api/*` is ever stored by the service worker, `localStorage` or `sessionStorage`, except the Supabase session that the Supabase client library manages (see 2.1 note) and an in-memory chat.
+
+### 2.0 Auth states at a glance
+
+| State | How it is reached | Shown |
+|---|---|---|
+| Checking | Page load | Skeleton + `[console.checking]` (status). Max wait 8 s, then Error |
+| Signed out | No Supabase session | 2.1 sign-in panel |
+| Signed in, not authorized | Session exists, the server says role is not `super_admin` | 2.2 |
+| super_admin | Server confirms | 2.3 agent list |
+| Session expired | Any `/api/*` call returns 401 | 2.12 |
+
+Authorization is decided by the server (Netlify Function checking the Supabase JWT and role), never by the browser alone. The UI shows what the server answers. Quinn: the first call after load is `GET /api/agents`; 401 means signed out or expired; 403 means not authorized; 200 means super_admin. This keeps one round trip.
+
+Note for Quinn: Supabase's browser client stores its session in browser storage by default. That is the library's behaviour, not a UX choice. Security review (Rook) decides whether to keep it or use an HTTP-only cookie flow. UX is the same either way.
+
+### 2.1 Sign in
+
+Screen: signed-out panel, centred card, h1 `[signin.title]`, one-line explanation `[signin.intro]`.
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Arrives at /agents/ | Panel with: email field, password field, button `[signin.submit]`, divider `[signin.or]`, button `[signin.google]` | Focus to h1 |
+| 2a | Fills email + password, presses `[signin.submit]` (or Enter) | Button disabled, label `[signin.submitting]`, `aria-busy`; fields stay | Status: `[signin.submitting]` |
+| 3a | Success | Server checks role; moves to 2.3 or 2.2 | Focus to the new view h1; status `[signin.success]` |
+| 2b | Taps `[signin.google]` | Full-page redirect to Google via Supabase, returns to /agents/ | On return: Checking state then 3a |
+| E1 | Wrong email or password | Inline error under the form, associated with fields (`aria-describedby`), `[signin.error.credentials]`. The same message for unknown email and wrong password. Fields keep their values except password stays too (do not clear; users with password managers retype less) | `#live-alert`; focus to the email field |
+| E2 | Empty or invalid email | Field-level error `[signin.error.email]`; `[signin.error.password]` for empty password | Focus to first invalid field; alert text |
+| E3 | Too many tries | `[signin.error.rateLimit]` | alert |
+| E4 | Google cancelled or failed | Returns to panel with `[signin.error.google]` | alert, focus to the Google button |
+| E5 | Network failure | `[signin.error.network]` | alert |
+
+Form rules: labels always visible (no placeholder-only), `autocomplete="email"` and `"current-password"`, `type="password"` with a "Show password" checkbox (`[signin.showPassword]`), paste allowed, no CAPTCHA, no timed steps. Fields stack at 200% text; buttons full-width, 48 px high. No "Create account" and no "Forgot password" link in wave 1: the owner's account is created in Supabase by the owner (Guide step 4). Text under the form says `[signin.noAccount]`.
+
+| State | What shows |
+|---|---|
+| Empty | The panel itself is the empty state |
+| Loading | Submitting state above; Google redirect shows `[signin.redirecting]` |
+| Error | E1 to E5 |
+| Offline | Buttons disabled, banner and `[signin.offline]` text under them; fields stay editable |
+
+### 2.2 Signed in but not authorized
+
+Shown when the server answers 403 (signed in, role is not `super_admin`).
+
+| Item | Content |
+|---|---|
+| h1 | `[notauth.title]` |
+| Body | `[notauth.body]` (names the signed-in email so the user knows which account: "You're signed in as {email}.") |
+| Buttons | `[notauth.signout]` (primary), link `[notauth.home]` (to /) |
+| Focus | h1 on arrival; announce via `#live-alert`: `[notauth.title]` |
+| Offline | Sign out still clears the local session; `[notauth.offline]` explains the server session ends when back online |
+| Rules | No agent names, no counts, nothing from the console is shown. Do not reveal which role is missing |
+
+After sign out: panel 2.1, focus to its h1, status `[signout.done]`.
+
+### 2.3 Agent list (super_admin)
+
+Header of view: h1 `[agents.title]`, sub-line `[agents.subtitle]`, a "Sign out" button (secondary, top-right; at 200% text moves below the title) showing the signed-in email in small text.
+
+Each agent is a card (`<article>` in a `<ul>`), the whole card's primary action is the button `[agents.chat]` ("Chat with {firstName}"). Card content, in this order:
+
+| Field | Source | Display |
+|---|---|---|
+| First name | `name` from the roster (Wren, Quinn ...) | h2 |
+| Id | file name (`ux-designer-apple-hig`) | small monospace text, label "Id" |
+| Model | resolved model | text chip "Model: sonnet" (word, not colour) |
+| Personality | `personality` | 2 lines, "Show more" disclosure if longer (button with `aria-expanded`) |
+| Knowledge files | list of files in `knowledge/<id>/docs/` and `examples/` | disclosure "Knowledge (4 files)"; collapsed by default; inside: file names grouped by Docs and Examples as a list. Names only, no contents |
+| Action | | Button `[agents.chat]` full-width, 48 px high |
+
+Data: Quinn's `GET /api/agents` returns `{ id, firstName, name, description, model, personality, knowledge: { docs: string[], examples: string[] } }`. Needs: first name must come from somewhere server-side (agent file `name` is the id; the first name is in the roster). See report Needs.
+
+| State | What shows |
+|---|---|
+| Empty | `[agents.empty]` and a link to the Guide |
+| Loading | 4 skeleton cards (aria-hidden), `aria-busy="true"` on the list, status `[agents.loading]` |
+| Error | `[agents.error]` and "Try again" |
+| Offline | `[agents.offline]`; no list (never cached) |
+
+### 2.4 Chat with one agent
+
+Layout: top bar (Back "Agents", then agent first name and model), message list, bottom composer (sticky, above the safe area; the tab bar hides while the field is focused).
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Taps `[agents.chat]` | Chat view. Agent greeting is not auto-sent. Empty state shows `[chat.empty]` with 3 suggestion buttons `[chat.suggest1..3]` | Focus to the composer? No: to the chat h1 (agent name), so screen readers know where they are. Composer is the next tab stop |
+| 2 | Types a message | Send button enabled when text is not empty. Enter inserts a new line; Send button sends (Cmd/Ctrl+Enter also sends) | None |
+| 3 | Taps `[chat.send]` | Message appears; composer clears; Send becomes `[chat.stop]` (Stop). Typing indicator "{firstName} is replying" appears with static text under reduced motion | Status (once): `[chat.replying]` |
+| 4 | Reply streams | Text appends to one message element (`aria-live="off"`, so tokens are not read). Auto-scroll only if the user is at the bottom; otherwise show a "Jump to latest" button | Nothing per token |
+| 5 | Stream ends | Stop becomes Send. Message complete | Status once: `[chat.replied]` ("{firstName} replied.") and a "Read reply" is available by focus order; focus stays in composer |
+| 6 | Agent proposes changes | Proposal card inserted below the reply (2.5) | Status: `[proposal.ready]` |
+
+**Stop**
+- Tap Stop: abort the fetch, keep the partial text, mark the message with `[chat.stopped]` (text, "Stopped"), restore Send; the partial message can be continued by sending a new message. Focus returns to the composer. Status: `[chat.stopped]`.
+
+**Errors and limits (all inline in the thread, not toasts)**
+
+| Case | Inline message | Actions |
+|---|---|---|
+| Stream error (`error` event or dropped connection) | `[chat.error.generic]` | "Try again" (resends the last message), keep the partial text above it |
+| Agent declined | `[chat.error.declined]` | Edit message |
+| Reply cut off (max tokens) | `[chat.error.cutoff]` | "Ask to continue" (sends "Please continue.") |
+| Daily budget reached (429) | `[chat.error.budget]` | None (text explains it resets tomorrow) |
+| Rate limited | `[chat.error.rateLimit]` | Retry after 1 minute (button disabled with a countdown as text, updated every 10 s, not announced each time) |
+| Session expired (401) | See 2.12 | |
+| Offline | Composer disabled, banner, `[chat.offline]`; the typed draft is kept in memory | Re-enabled on `online` |
+
+**Deadline hand-off (about 45 s)**
+- The server sends a `handoff` event. UI shows an inline status block, not an error: `[chat.handoff.title]` and `[chat.handoff.body]` with the work saved so far, and a primary button `[chat.handoff.continue]` ("Keep going in the background"). Tap starts a job (`POST /api/agent-job`) and swaps the block for a progress block (2.4a).
+- The block is announced once via `#live-status`: `[chat.handoff.announce]`.
+- Not tapped: the block stays; nothing is lost. If the user leaves the view, the conversation up to the hand-off is kept in memory for this tab only.
+
+**2.4a Background job progress**
+
+| State | Display |
+|---|---|
+| queued / running | Block with `[job.running]`, progress text lines appended ("Read 12 files"), updated at most every 5 s; a "Stop" is not offered in wave 1 (jobs end by themselves); the polling interval is 2 to 3 s, backing off to 10 s |
+| done | `[job.done]`; if a proposal exists, the proposal card appears (2.5); focus stays where the user is; status announces `[job.done]` |
+| paused (13 min deadline) | `[job.paused]` and button `[job.continue]` |
+| error | `[job.error]` and button "Try again" |
+| offline while running | `[job.offline]`: the job keeps running on the server; polling resumes on `online` |
+
+**Chat states**
+
+| State | What shows |
+|---|---|
+| Empty | `[chat.empty]` + suggestions |
+| Loading | Typing indicator; skeleton not needed |
+| Error | Table above |
+| Offline | Composer disabled with reason in text |
+
+At 200% text: composer grows up to 40% of the viewport, then scrolls inside; Send/Stop stays visible beside or below the field (wraps below the field at large sizes). Message bubbles use full width.
+
+### 2.5 Proposal card (in chat)
+
+A card in the thread, `<article aria-labelledby>`: heading "{firstName} proposed {N} changes" (`[proposal.card.title]`), the agent's summary (one or two lines), file count, and one button `[proposal.card.review]` ("Review changes"). No Approve on the card; approving only happens in the review screen.
+
+| Status | Card shows |
+|---|---|
+| pending | As above |
+| committed | "Published" text with check icon plus link `[proposal.viewCommit]` |
+| rejected | "Sent back" text (`[proposal.card.rejected]`) |
+| conflict | `[proposal.card.conflict]` |
+| committing | `[proposal.card.committing]` |
+
+Updates to the card status are announced politely once each.
+
+### 2.6 Review changes (full-screen view, covers the tab bar)
+
+Pushed onto the history stack. Top-left Back (text "Back to chat"). Focus on arrival: the summary h1 (never on Approve).
+
+Content order:
+1. h1 `[review.title]` ("Review {N} changes"); line "From {firstName}, {time}"; the agent's summary text.
+2. File list (`<ul>`): each row a link/button to the file's diff (anchor on the same page): path, status word ("New", "Changed", "Deleted"), and `+{a} added, -{r} removed` as text.
+3. Diff sections, one `<section>` per file, h2 = path, each with:
+   - For a new file: all lines marked "+".
+   - Deleted: all lines marked "-".
+   - Changed: unified diff with 3 lines of context, hunks separated by a line "... {n} unchanged lines".
+   - Every line: a leading marker column with `+`, `-` or a space, plus visually hidden text "added" / "removed" / "unchanged"; background tint plus the marker (never colour alone). Line numbers are shown but hidden from the accessibility tree except the number at the start of a hunk.
+   - Long lines wrap (`white-space: pre-wrap`; no horizontal scroll at 200%).
+   - Files over about 400 changed lines: collapsed by default with `[review.expand]` ("Show all {n} changed lines") button, `aria-expanded`.
+4. Bottom bar (sticky, above the safe area): `[review.reject]` ("Send back", destructive style plus the word, outlined) and `[review.approve]` ("Approve...", filled). The ellipsis signals that a confirmation follows. Both 44 px high minimum, side by side; at 200% text they stack. DOM order is Send back then Approve, so stacked, Approve is last (lowest, easiest thumb reach). Gap at least 12 px so they can't be mis-tapped.
+
+Screen reader: file list announces "3 files". Each diff section is reachable by heading navigation. A "Skip to actions" link at the top jumps to the bottom bar.
+
+| State | What shows |
+|---|---|
+| Empty | Proposal has no changes (should not happen): `[review.empty]` and Back |
+| Loading | Skeleton of file list and 2 diff blocks, `aria-busy`, status `[review.loading]` |
+| Error | `[review.error]` and "Try again" |
+| Offline | Loaded diff stays readable; Approve and Send back disabled with `[review.offline]` shown right above them as text; reconnect enables them |
+
+Edge states that replace the bottom bar (and show a message at the top of the view, role alert on arrival):
+
+| Condition | Message | Actions |
+|---|---|---|
+| Conflict (main changed since the proposal; server 409 or `conflict`) | `[review.conflict]` | `[review.conflict.redo]` (starts a new chat message asking the agent to redo it, then closes the review to the chat), `[review.discard]` |
+| Rejected path (server refuses a path) | `[review.rejectedPath]` plus the list of the refused paths | `[review.discard]` |
+| Already approved | `[review.alreadyApproved]` | `[proposal.viewCommit]`, Back |
+| Already sent back | `[review.alreadyRejected]` | Back |
+| Session expired | 2.12 | |
+
+### 2.7 Send back (Reject)
+
+Reject is lower stakes than Approve and reversible by asking again, so it does not need a sheet. Tap `[review.reject]`:
+
+| Step | System |
+|---|---|
+| 1 | Both buttons disable; Send back shows `[review.rejecting]` |
+| 2 | `POST /api/proposals/:id/reject` succeeds: view returns to the chat, the card shows "Sent back", status `[review.rejected]`, focus on the card's heading |
+| E | Fails: inline `[review.reject.error]`, buttons re-enabled; offline: disabled as above |
+
+An optional reason is not in wave 1. After Send back the owner types in chat what to change.
+
+### 2.8 Confirm sheet (Approve)
+
+Tap `[review.approve]` opens one `<dialog>` (modal). HIG: a Done-style action is always paired with Cancel.
+
+| Item | Content |
+|---|---|
+| Title | `[confirm.title]` ("Approve and publish?") |
+| Body | `[confirm.body]` ("{N} files will be committed to the site on GitHub. The site redeploys in about a minute. You can roll back from Netlify.") plus a list of the paths and their status words |
+| Buttons | `[confirm.cancel]` ("Cancel") and `[confirm.approve]` ("Approve and commit {N} files") |
+| Focus | On open: the title (tabindex -1); Tab order: list, Cancel, Approve. Cancel is first in DOM; Approve is never the default focus and Enter on the dialog does nothing |
+| Close | Cancel, Close icon button, Escape: focus returns to `[review.approve]` |
+| Layout | Full-width bottom sheet on phones, medium height, content scrolls if the path list is long; at 200% text it grows to full height; buttons stack (Approve on the bottom, Cancel above) and stay visible (sticky footer inside the dialog) |
+
+Approve tap:
+
+| Step | System | Announcement |
+|---|---|---|
+| 1 | Buttons disabled, Approve label `[confirm.approving]`, `aria-busy`. The request sends only the proposal id | Status: `[confirm.approving]` |
+| 2 | Success: dialog closes, view goes to the result (2.9) | Status: `[result.committed]` |
+| E-conflict | Dialog closes; review shows conflict (2.6) | alert `[review.conflict]` |
+| E-rejected path | As 2.6 | alert |
+| E-already | As 2.6 | status |
+| E-session | Dialog closes; 2.12 | alert |
+| E-network | Dialog stays open, inline `[confirm.error.network]`, "Approve and commit {N} files" re-enabled. The server treats a repeated approve as idempotent (409 already approved): UI then shows 2.9 | alert |
+| E-other | Inline `[confirm.error.generic]`; buttons re-enabled | alert |
+| Offline | Approve disabled in the sheet with `[review.offline]`; Cancel works | |
+
+### 2.9 Committed and deploying
+
+Replaces the review view in place (same history entry). h1 `[result.title]` ("Committed {N} files").
+
+| Item | Content |
+|---|---|
+| Message | `[result.body]` ("Deploying now. The site updates in about a minute.") |
+| Status line | "Deploying" with a spinner that stops under reduced motion (text only); after the site build is detected as live or after 3 minutes, shows `[result.mayBeLive]`. Wave 1 does not poll Netlify; show the static text and the links |
+| Links | `[proposal.viewCommit]` (GitHub commit URL, new tab), `[result.openSite]` (the site root), `[result.backToChat]` (primary) |
+| Focus | On arrival: the h1 (and a status line is announced once). After the confirm sheet closes, focus lands here and not on the old button (which no longer exists) |
+| Chat card | Updates to "Published", with a check icon |
+
+| State | What shows |
+|---|---|
+| Empty | n/a |
+| Loading | Between tap and result: 2.8 step 1 |
+| Error | Commit succeeded but status fetch failed: `[result.statusError]` and the commit link from the approve response |
+| Offline | The result is static; links to GitHub show `[offline.needsInternet]` when tapped offline |
+
+### 2.10 Sign out
+
+Button in the agent list (and chat top bar menu). Tap: immediate, no confirmation (low stakes, reversible). Shows `[signout.done]` on the sign-in panel. If there is an unsent draft or a running chat stream, abort and discard silently (the draft is in memory only). Pending proposals remain on the server.
+
+### 2.11 Console offline (whole)
+
+The `/agents/` shell may load from the cache. Everything that needs `/api/*` shows its own offline state above. Global banner `[offline.banner]`. On `online`: banner disappears, status `[offline.backOnline]`, and the current view re-fetches silently if it was in Error or Offline; a chat message that failed to send is not auto-resent (the user taps "Try again").
+
+### 2.12 Session expired
+
+Any `/api/*` response of 401 or a Supabase refresh failure:
+
+| Step | System |
+|---|---|
+| 1 | Current view stays visible but inert; an overlay panel (a `<dialog>`, modal) shows `[session.expired.title]` and `[session.expired.body]` with button `[session.expired.signin]`. This is the only sheet open; any other sheet is closed first |
+| 2 | Alert announced: `[session.expired.title]`; focus to the dialog heading |
+| 3 | Tap `[session.expired.signin]`: panel 2.1 with the email pre-filled if known; after success, return to the same view (chat with draft, or review of the same proposal). The proposal and job are on the server, so nothing is lost; the chat transcript in memory is kept as long as the tab is not reloaded |
+| E | Not recoverable (reload happened): `[session.expired.lost]` ("Your proposal is saved. Open it from the list below") and the agent list shows pending proposals section (Quinn: `GET /api/proposals?status=pending`; if not built in wave 1, show `[session.expired.lostNoList]`) |
+
+### 2.13 Conflict, rejected, already approved: summary
+
+| Server answer | Where it shows | Message key | Allowed actions |
+|---|---|---|---|
+| `conflict` | Review top banner and chat card | `[review.conflict]` | Ask agent to redo, Discard |
+| `rejected_path` | Review top banner | `[review.rejectedPath]` | Discard |
+| `already_approved` (409 after committed) | Review top banner or result | `[review.alreadyApproved]` | View commit |
+| `already_rejected` | Review top banner | `[review.alreadyRejected]` | Back |
+| 429 | Chat inline | `[chat.error.budget]` | None |
+| 401 | Dialog | `[session.expired.*]` | Sign in |
+| 403 on a console call after load | Switch to 2.2 | `[notauth.*]` | Sign out |
+
+"Discard" (`[review.discard]`) marks the proposal discarded server-side (same endpoint as reject), then returns to chat with `[review.rejected]`.
+
+---
+
+## 3. Accessibility notes and what needs Iris's review
+
+- Diff: marker column plus hidden text; heading structure (h1 view title, h2 per file); skip-to-actions link.
+- Streaming: no per-token announcement; one "replying" and one "replied" status.
+- Dialog focus: title first, Cancel before Approve, Escape closes, focus returns.
+- Contrast and focus rings are Sable's tokens; she must give +/- tint pairs with 3:1 against the surface plus the marker character.
+- Touch: 44 px targets; at least 12 px between Send back and Approve.
+- Target size 2.5.8 and consistent help 3.2.6: Guide and How it works are in the same place in header and footer on every page.
+- Accessible authentication 3.3.8: paste and password managers allowed, no puzzles; Google sign-in is an alternative that needs no typing.
+- Please review: 2.6 (diff), 2.8 (confirm), 2.12 (expired dialog), and the install sheet.
+
+## 4. Prototype / walkthrough plan
+
+Before polish, a 10-minute paper walkthrough on a phone with Remy's first build, three tasks: (1) "Find a training and save the worksheet offline", (2) "Install the app on your iPhone", (3) "Ask Wren's colleague to draft a post and publish it". Count taps: target is 3 taps or fewer to open a library item from Home, 2 taps from the agent list to a first message, 2 taps from a proposal card to the confirm sheet.

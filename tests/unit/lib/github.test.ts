@@ -1,0 +1,182 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  approveAndCommit,
+  getHeadSha,
+  listFiles,
+  readFile,
+  toSafeGitHubError,
+  GitHubError,
+  type GitHubCfg,
+  type Proposal,
+} from "../../../netlify/functions/_lib/github";
+
+const text = "---\ntitle: Pricing\n---\nBody\n";
+const wrapped = Buffer.from(text).toString("base64").replace(/(.{60})/g, "$1\n");
+
+type Handler = (url: URL, init: RequestInit) => Response | Promise<Response>;
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "x-github-request-id": "REQ1" } });
+
+function fakeGitHub(handler: Handler) {
+  const calls: { method: string; path: string; body?: any; headers: Record<string, string> }[] = [];
+  const fetchFn = (async (url: string, init: RequestInit) => {
+    const u = new URL(url);
+    calls.push({ method: init.method ?? "GET", path: u.pathname.replace("/repos/o/r", "") + u.search, body: init.body ? JSON.parse(String(init.body)) : undefined, headers: init.headers as Record<string, string> });
+    return handler(u, init);
+  }) as unknown as typeof fetch;
+  const cfg: GitHubCfg = { repo: "o/r", branch: "main", token: "github_pat_TEST", fetchFn, apiUrl: "http://gh.mock", sleep: async () => {} };
+  return { cfg, calls };
+}
+
+describe("read side", () => {
+  const readHandler: Handler = (u) => {
+    if (u.pathname.endsWith("/git/ref/heads/main")) return json({ object: { sha: "head1" } });
+    if (u.pathname.endsWith("/git/trees/main")) return json({ tree: [
+      { path: "content/blog/pricing.md", type: "blob" }, { path: "content/blog", type: "tree" },
+      { path: "content/.env", type: "blob" }, { path: "src/styles/tokens.css", type: "blob" },
+    ] });
+    if (u.pathname.endsWith("/contents/content/blog/pricing.md")) return json({ type: "file", size: text.length, sha: "blob1", content: wrapped });
+    if (u.pathname.endsWith("/contents/big.md")) return json({ type: "file", size: 5_000_000, sha: "b", content: "" });
+    return json({ message: "Not Found" }, 404);
+  };
+
+  it("sends the pinned headers to the injected apiUrl", async () => {
+    const { cfg, calls } = fakeGitHub(readHandler);
+    expect(await getHeadSha(cfg)).toBe("head1");
+    expect(calls[0].headers).toMatchObject({ authorization: "Bearer github_pat_TEST", accept: "application/vnd.github+json", "x-github-api-version": "2026-03-10" });
+  });
+
+  it("listFiles returns blobs under the prefix and hides denied paths", async () => {
+    expect(await listFiles(fakeGitHub(readHandler).cfg, "content/")).toEqual(["content/blog/pricing.md"]);
+  });
+
+  it("readFile decodes wrapped base64 and returns the blob sha", async () => {
+    expect(await readFile(fakeGitHub(readHandler).cfg, "content/blog/pricing.md")).toEqual({ text, sha: "blob1" });
+  });
+
+  it("refuses denied, traversal and oversized paths; no request is made for the first two", async () => {
+    const { cfg, calls } = fakeGitHub(readHandler);
+    await expect(readFile(cfg, "content/.env")).rejects.toMatchObject({ status: 403 });
+    await expect(readFile(cfg, "content/../netlify.toml")).rejects.toMatchObject({ status: 422 });
+    await expect(readFile(cfg, "/etc/passwd")).rejects.toMatchObject({ status: 422 });
+    expect(calls).toHaveLength(0);
+    await expect(readFile(cfg, "big.md")).rejects.toMatchObject({ status: 413 });
+  });
+
+  it("404 surfaces status and request id, without the token in the message", async () => {
+    const err = await readFile(fakeGitHub(readHandler).cfg, "missing.md").catch((e) => e);
+    expect(err).toBeInstanceOf(GitHubError);
+    expect(err).toMatchObject({ status: 404, requestId: "REQ1" });
+    expect(err.message).not.toContain("github_pat_TEST");
+  });
+
+  it("retries GET on 5xx with backoff, but not on 404", async () => {
+    let n = 0;
+    const { cfg, calls } = fakeGitHub((u) => (u.pathname.endsWith("/git/ref/heads/main") ? (++n < 3 ? json({}, 502) : json({ object: { sha: "h" } })) : json({}, 404)));
+    expect(await getHeadSha(cfg)).toBe("h");
+    expect(calls).toHaveLength(3);
+  });
+});
+
+describe("approveAndCommit", () => {
+  const proposal = (over: Partial<Proposal> = {}): Proposal => ({
+    id: "p1", agent: "hazel", summary: "Add post", status: "pending",
+    files: [
+      { path: "content/blog/new.md", action: "create", content: "# new", baseSha: null },
+      { path: "content/blog/old.md", action: "update", content: "# upd", baseSha: "blobOld" },
+      { path: "content/blog/gone.md", action: "delete", content: "", baseSha: "blobGone" },
+    ],
+    ...over,
+  });
+  const ok = () => ({ ok: true as const });
+
+  function happy(overrides: Record<string, Handler> = {}): Handler {
+    return (u, init) => {
+      const key = `${init.method ?? "GET"} ${u.pathname.replace("/repos/o/r", "")}`;
+      if (overrides[key]) return overrides[key](u, init);
+      if (key === "GET /git/ref/heads/main") return json({ object: { sha: "head1" } });
+      if (key === "GET /git/commits/head1") return json({ tree: { sha: "tree1" } });
+      if (key === "GET /contents/content/blog/new.md") return json({ message: "Not Found" }, 404);
+      if (key === "GET /contents/content/blog/old.md") return json({ type: "file", sha: "blobOld" });
+      if (key === "GET /contents/content/blog/gone.md") return json({ type: "file", sha: "blobGone" });
+      if (key === "POST /git/trees") return json({ sha: "tree2" }, 201);
+      if (key === "POST /git/commits") return json({ sha: "commit2" }, 201);
+      if (key === "PATCH /git/refs/heads/main") return json({ ref: "refs/heads/main" });
+      return json({ message: "unexpected " + key }, 500);
+    };
+  }
+
+  it("makes one commit: tree mode 100644, delete with sha null, parent=head, PATCH force:false", async () => {
+    const { cfg, calls } = fakeGitHub(happy());
+    const save = vi.fn(async () => {});
+    const out = await approveAndCommit(proposal(), cfg, { validate: ok, save });
+    expect(out).toMatchObject({ status: "committed", commitSha: "commit2" });
+    expect(save.mock.calls.map((c) => (c as unknown as [Proposal])[0].status)).toEqual(["committing", "committed"]);
+
+    const tree = calls.find((c) => c.path === "/git/trees")!.body;
+    expect(tree.base_tree).toBe("tree1");
+    expect(tree.tree).toEqual([
+      { path: "content/blog/new.md", mode: "100644", type: "blob", content: "# new" },
+      { path: "content/blog/old.md", mode: "100644", type: "blob", content: "# upd" },
+      { path: "content/blog/gone.md", mode: "100644", type: "blob", sha: null },
+    ]);
+    expect(calls.find((c) => c.path === "/git/commits" && c.method === "POST")!.body).toMatchObject({ tree: "tree2", parents: ["head1"] });
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH", path: "/git/refs/heads/main", body: { sha: "commit2", force: false } });
+  });
+
+  it("marks conflict, and writes nothing, when a file's blob sha changed since the proposal", async () => {
+    const { cfg, calls } = fakeGitHub(happy({ "GET /contents/content/blog/old.md": () => json({ type: "file", sha: "CHANGED" }) }));
+    const save = vi.fn(async () => {});
+    const out = await approveAndCommit(proposal(), cfg, { validate: ok, save });
+    expect(out.status).toBe("conflict");
+    expect(calls.some((c) => c.method !== "GET")).toBe(false);
+  });
+
+  it("marks conflict when a 'create' target already exists", async () => {
+    const { cfg } = fakeGitHub(happy({ "GET /contents/content/blog/new.md": () => json({ type: "file", sha: "exists" }) }));
+    expect((await approveAndCommit(proposal(), cfg, { validate: ok, save: async () => {} })).status).toBe("conflict");
+  });
+
+  it("marks conflict on 409 or 422 from the ref update and never retries or forces", async () => {
+    for (const status of [409, 422]) {
+      const { cfg, calls } = fakeGitHub(happy({ "PATCH /git/refs/heads/main": () => json({ message: "x" }, status) }));
+      const out = await approveAndCommit(proposal(), cfg, { validate: ok, save: async () => {} });
+      expect(out.status).toBe("conflict");
+      expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+      expect(JSON.stringify(calls)).not.toContain('"force":true');
+    }
+  });
+
+  it("returns the proposal to pending and rethrows on a transient failure (POST is not retried)", async () => {
+    const { cfg, calls } = fakeGitHub(happy({ "POST /git/commits": () => json({}, 502) }));
+    const save = vi.fn(async () => {});
+    await expect(approveAndCommit(proposal(), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 502 });
+    expect(calls.filter((c) => c.path === "/git/commits" && c.method === "POST")).toHaveLength(1);
+    expect((save.mock.calls.at(-1) as unknown as [Proposal])[0].status).toBe("pending");
+  });
+
+  it("refuses a non-pending proposal (double click) before any request", async () => {
+    const { cfg, calls } = fakeGitHub(happy());
+    await expect(approveAndCommit(proposal({ status: "committing" }), cfg, { validate: ok, save: async () => {} })).rejects.toMatchObject({ status: 409 });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("re-validates the stored proposal and refuses unsafe paths before any request", async () => {
+    const { cfg, calls } = fakeGitHub(happy());
+    const save = vi.fn(async () => {});
+    await expect(approveAndCommit(proposal(), cfg, { validate: () => ({ ok: false, reason: "path not allowed" }), save })).rejects.toMatchObject({ status: 422 });
+    await expect(approveAndCommit(proposal({ files: [{ path: "content/../.github/workflows/x.yml", action: "create", content: "", baseSha: null }] }), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 422 });
+    await expect(approveAndCommit(proposal({ files: [{ path: "content/.env", action: "create", content: "", baseSha: null }] }), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 422 });
+    await expect(approveAndCommit(proposal({ files: [{ path: "content/a.md", action: "update", content: "x" }] }), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 422 });
+    expect(calls).toHaveLength(0);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("toSafeGitHubError", () => {
+  it("maps statuses without leaking details", () => {
+    expect(toSafeGitHubError(new GitHubError(401, "x", "R"))).toMatchObject({ status: 502, retryable: false, requestId: "R" });
+    expect(toSafeGitHubError(new GitHubError(429, "x"))).toMatchObject({ retryable: true });
+    expect(toSafeGitHubError(new GitHubError(503, "x"))).toMatchObject({ status: 502, retryable: true });
+    expect(toSafeGitHubError(new Error("token github_pat_x"))).toMatchObject({ status: 500 });
+  });
+});
