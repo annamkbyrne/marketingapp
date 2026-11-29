@@ -1,25 +1,35 @@
 # 3. Architecture: static Netlify site and Netlify Functions
 
+> **v1 update (2026-11-29, Arlo):** this doc now reflects ADR 0002 (Supabase Auth for console sign-in) and ADR 0003 (public library, console at `/agents/`, `/api/config`, mock-friendly base URLs, `knowledge/` not console-writable, no background jobs in v1). The endpoint contracts are in [`docs/design/api.md`](design/api.md). Deferred pieces are kept below, marked **deferred**.
+
 ## Overview
 
 ```
  Phone / browser                          Netlify                                   External
  ───────────────                          ───────                                   ────────
- PWA (static HTML/CSS/JS)  ──HTTPS──▶  CDN: static files (dist/)
-   service worker cache                    Edge Function: member gate (/library/*, /downloads/*)
-                            ──/api/*──▶  Functions (Node, TypeScript)
-                                            auth-login, auth-logout                    
-                                            agents-list                                 
-                                            agent-chat (streaming, ≤60 s) ───────────▶ Claude API
-                                            agent-job ──▶ agent-run-background (≤15 min) ─▶ Claude API
-                                            job-status, proposal-get, proposal-reject
-                                            proposal-approve ─────────────────────────▶ GitHub REST API
-                                          Netlify Blobs: sessions, jobs, proposals,            │ commit to main
-                                                          usage counters                       ▼
-                                          Continuous deployment ◀──── push to main ── GitHub repo
+ PWA (static HTML/CSS/JS)  ──HTTPS──▶  CDN: static files (dist/), all public in v1
+   service worker cache
+ /agents/ console page
+   supabase-js ─────────── sign-in (email+password, Google OAuth, PKCE) ───────────▶ Supabase Auth
+   (session in browser)                                                              (auth only, no DB)
+                            ──/api/*──▶  Functions (Node, TypeScript)                     ▲
+                            + Bearer     config (public: supabaseUrl, anon key)           │ getUser(token)
+                              token      agents-list ─┐                                   │ on every
+                                         agent-chat (streaming, ≤60 s) ─┼─ verify ────────┘ console call
+                                         proposal-get, proposal-reject ─┤  super_admin
+                                         proposal-approve ──────────────┘
+                                         agent-chat ──────────────────────────────────▶ Claude API
+                                         agent-chat (read tools), proposal-get ───────▶ GitHub REST API
+                                         proposal-approve ────────────────────────────▶ GitHub (commit to main)
+                                         Netlify Blobs: proposals, usage counters           │
+                                         Continuous deployment ◀──── push to main ── GitHub repo
 ```
 
-Everything a client reads is static. Functions exist only where a secret or a write is involved.
+Everything a client reads is static. Functions exist only where a secret or a write is involved. The public site never calls Supabase; only the `/agents/` page does.
+
+**Trust boundaries:** browser ↔ our Functions (bearer token, Origin check); Functions ↔ Supabase Auth (anon key, user's token); Functions ↔ Claude and GitHub (secret keys, Functions scope only); agent output ↔ repo (write allow-list + owner's Approve).
+
+**Exception on record:** Supabase Auth is a third-party service, approved by the owner for console sign-in only (ADR 0002). It is not a database for us: no tables, no storage, no service-role key.
 
 ## Netlify facts this design depends on
 

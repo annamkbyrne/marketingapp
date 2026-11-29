@@ -220,7 +220,8 @@ describe("streamChatTurn", () => {
   });
 
   it("lets typed SDK errors propagate for toSafeError", async () => {
-    const client = { messages: { stream: () => ({ on() { return this; }, finalMessage: async () => { throw new Anthropic.RateLimitError(429, undefined, "x", new Headers()); } }) } } as unknown as Pick<Anthropic, "messages">;
+    const sdkError = await ask(makeClient({ apiKey: "test-key", fetch: errorFetch(429, "rate_limit_error"), maxRetries: 0 }));
+    const client = { messages: { stream: () => ({ on() { return this; }, finalMessage: async () => { throw sdkError; } }) } } as unknown as Pick<Anthropic, "messages">;
     const err = await streamChatTurn([], deps(client, vi.fn())).catch((e) => e);
     expect(toSafeError(err).status).toBe(429);
   });

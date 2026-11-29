@@ -1,0 +1,353 @@
+# UI copy
+
+Author: Wren (ux-designer-apple-hig). Wave 1. Keys match the `[key]` references in `flows.md`. Review voice with Margo (content-strategist).
+
+Rules used: plain words, sentence case, buttons say what happens, errors say what happened and what to do, no blame, no codes. One term per thing: **training** (not course), **agent**, **proposal** (a set of changes an agent suggests), **Approve**, **Send back** (reject), **commit** only where the GitHub commit is the point. `{braces}` are filled in by code; plurals: use "1 file" and "{n} files".
+
+## Global
+
+| Key | String |
+|---|---|
+| common.close | Close |
+| common.back | Back |
+| common.tryAgain | Try again |
+| common.skip | Skip to main content |
+| common.dismiss | Dismiss |
+| offline.banner | You're offline. Saved items still open. |
+| offline.backOnline | You're back online. |
+| offline.needsInternet | Needs internet |
+| offline.linkNote | You're offline. This link needs internet. |
+| external.link | opens in a new tab (added to link's accessible name) |
+
+## Navigation
+
+| Key | String |
+|---|---|
+| nav.home | Home |
+| nav.library | Library |
+| nav.howItWorks | How it works |
+| nav.resources | Resources |
+| nav.guide | Guide |
+| nav.agents | Agents |
+| nav.aria.main | Main |
+| nav.aria.secondary | Secondary |
+| nav.aria.footer | Footer |
+| footer.tagline | Made with Claude agents. Open source. |
+| footer.github | The code on GitHub |
+| footer.install | How to install |
+
+## Home
+
+| Key | String |
+|---|---|
+| home.title | The Solo Journal |
+| home.tagline | Resources and tools to help you create a profitable business |
+| home.intro | Articles, trainings and downloads you can use on your phone, even without signal. |
+| home.cta | Browse the library |
+| home.cta2 | How it works |
+| home.new.title | New this week |
+| home.new.error | Couldn't load new items. Check your connection and try again. |
+| home.continue.title | Continue where you left off |
+| home.continue.button | Continue lesson {n}: {title} |
+| home.empty | Nothing here yet. New items will show up as they're published. |
+| home.start.title | Start here |
+| home.start.library | Read, learn and download from the library |
+| home.start.resources | Find the links and docs this app is built on |
+| home.start.how | See how the app and its agents work |
+| home.lastUpdated | Last updated {date} |
+
+## Install
+
+| Key | String |
+|---|---|
+| install.android.title | Install the app |
+| install.android.body | Open it from your home screen, like any other app. |
+| install.android.button | Install the app |
+| install.android.done | Installed. Look for The Solo Journal on your home screen. |
+| install.android.later | No problem. You can install it any time from the menu. |
+| install.error | Couldn't open the install window. Use the steps below instead. |
+| install.offline | You're offline. Connect to install. |
+| install.ios.title | Add The Solo Journal to your Home Screen |
+| install.ios.body | Tap Share, then Add to Home Screen. |
+| install.ios.button | Show me how |
+| install.ios.step1 | Tap the Share button. It's the square with an arrow pointing up, at the bottom or top of Safari. |
+| install.ios.step2 | Scroll down and tap Add to Home Screen. |
+| install.ios.step3 | Tap Add. The app now opens from your Home Screen. |
+| install.ios.oldNote | On iOS 16.3 or earlier, this only works in Safari. Open this page in Safari first. |
+| install.generic.title | Install on your phone |
+| install.generic.body | In your browser's menu, choose Install app or Add to Home Screen. |
+| install.dismiss | Not now |
+| install.dismissed | Okay. We won't ask again for two weeks. |
+
+## Offline page
+
+| Key | String |
+|---|---|
+| offline.title | You're offline |
+| offline.body | This page isn't saved on your phone yet. Connect to the internet to open it, or go to something you already saved. |
+| offline.retry | Try again |
+| offline.home | Go to Home |
+| offline.library | Go to Library |
+
+## Library and items
+
+| Key | String |
+|---|---|
+| library.title | Library |
+| library.search.label | Search the library |
+| library.loading | Getting search ready... |
+| library.results.count | {n} results (singular: 1 result) |
+| library.noResults | Nothing matches. Clear the filters or try another word. |
+| library.empty | No items yet. Check back soon. |
+| library.error | Search isn't working right now. Try again, or browse the list below. |
+| library.filters.button | Filters |
+| library.filters.apply | Show {n} results |
+| library.filters.reset | Clear filters |
+| library.saved.title | Saved for offline |
+| library.type.all | All |
+| library.type.blog | Blog |
+| library.type.article | Article |
+| library.type.training | Training |
+| library.type.resource | Resource |
+| item.minutes | {n} min |
+| item.lesson | Lesson {n} of {total} |
+| item.reflection.label | Your reflection (saved on this phone only) |
+| item.reflection.saved | Saved on this phone. |
+| item.download | Download {title}, {type}, {size} |
+| item.save | Save for offline |
+| item.saving | Saving... |
+| item.saved | Saved |
+| item.remove | Remove |
+| item.save.done | Saved. Opens without internet. |
+| item.save.error | Couldn't save. Check your connection and try again. |
+| item.save.space | Your phone is out of space for offline files. Remove a saved file and try again. |
+| item.download.error | Couldn't download the file. Check your connection and try again. |
+| item.next | Next step |
+| item.related | Related |
+
+## Resources page
+
+| Key | String |
+|---|---|
+| resources.title | Resources |
+| resources.intro | Every link this project relies on, in one place. |
+| resources.group.project | This project |
+| resources.group.docs | Official documentation |
+| resources.group.tools | Tools |
+| resources.github | The code on GitHub. Read it, copy it, change it. |
+| resources.mcp | MCP API demo. A live example of the API this project draws on. |
+| resources.guide | Guide. Step-by-step setup and deploy. |
+
+## Pages: How it works (copy for /how-it-works/)
+
+Page title (h1): `How it works`
+Intro: `The Solo Journal is a phone-friendly app for your library of articles, trainings and downloads. It comes with a team of AI agents that help you write and update it. You stay in charge of every change.`
+
+1. h2 `A simple app that works offline`
+   `The Solo Journal is a static web app. That means every page is built ahead of time, so it opens fast and works with weak signal. You can add it to your phone's home screen and it behaves like any other app.`
+2. h2 `Agents with their own jobs`
+   `Each agent is a specialist, like an editor, a designer or a security reviewer. Each one has its own AI model, its own personality and its own folder of reference notes to read first. Open the Agents tab to see who is on the team and chat with any of them.`
+3. h2 `You approve every change`
+   `Agents never change the site on their own. The steps are always the same:`
+   ordered list: `An agent proposes a change.` / `You see exactly what would change, line by line.` / `You tap Approve, or Send back.` / `Approve saves the change to GitHub.` / `GitHub tells Netlify, and Netlify updates the site in about a minute.`
+   `If something is wrong, you can roll back to the last version from Netlify.`
+4. h2 `Only you can sign in to Agents`
+   `The Agents area asks you to sign in with Supabase, using your email and password or your Google account. Only accounts marked as super admin get in. Everyone else sees a short "not authorized" message and nothing else.`
+5. h2 `Your secrets stay secret`
+   `Passwords and keys are never written into the app or into GitHub. They live only in Netlify's environment variables, where just the server code can read them. Your phone never sees them.`
+Closing line with two links: `Ready to set it up? Read the Guide.` and `See every link the project uses on the Resources page.`
+
+Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`, `how.steps.*` (the five list items), `how.rollback`, `how.cta.guide` ("Ready to set it up? Read the Guide."), `how.cta.resources` ("See every link on the Resources page.").
+
+## Guide page (headings only; Penn writes the body)
+
+| Key | String |
+|---|---|
+| guide.title | Guide |
+| guide.intro | Set up and deploy your own Solo Journal, step by step. |
+| guide.before | Before you start |
+| guide.jump | Jump to a step |
+| guide.copy | Copy |
+| guide.copied | Copied |
+| guide.step1 | 1. Copy the code from GitHub |
+| guide.step2 | 2. Create the site on Netlify |
+| guide.step3 | 3. Add your environment variables |
+| guide.step4 | 4. Create your Supabase project and make yourself super admin |
+| guide.step5 | 5. Create a GitHub token |
+| guide.step6 | 6. Add your Anthropic API key |
+| guide.step7 | 7. Deploy |
+| guide.step8 | 8. Install on your phone |
+| guide.step9 | 9. Try the Agents area |
+| guide.step10 | 10. Roll back a change |
+
+## Agent Console: sign in
+
+| Key | String |
+|---|---|
+| signin.title | Sign in to Agents |
+| signin.intro | This area is for the site owner. |
+| signin.email | Email |
+| signin.password | Password |
+| signin.showPassword | Show password |
+| signin.submit | Sign in |
+| signin.submitting | Signing in... |
+| signin.success | Signed in. |
+| signin.or | or |
+| signin.google | Continue with Google |
+| signin.redirecting | Taking you to Google... |
+| signin.noAccount | No account? Accounts are made by the site owner in Supabase. The Guide shows how. |
+| signin.error.credentials | That email and password don't match. Check them and try again. |
+| signin.error.email | Enter your email, like name@example.com. |
+| signin.error.password | Enter your password. |
+| signin.error.rateLimit | Too many tries. Wait a minute and try again. |
+| signin.error.google | Google sign-in didn't finish. Try again, or use your email and password. |
+| signin.error.network | Couldn't reach the server. Check your connection and try again. |
+| signin.offline | You're offline. Signing in needs a connection. |
+| signout.button | Sign out |
+| signout.done | Signed out. |
+| console.checking | Checking your sign-in... |
+
+## Agent Console: not authorized
+
+| Key | String |
+|---|---|
+| notauth.title | This account can't use Agents |
+| notauth.body | You're signed in as {email}, but only the site owner can open this area. If that's you, sign in with the owner account. |
+| notauth.signout | Sign out |
+| notauth.home | Back to Home |
+| notauth.offline | You're offline. You'll be fully signed out when you reconnect. |
+
+## Agent Console: agent list
+
+| Key | String |
+|---|---|
+| agents.title | Agents |
+| agents.subtitle | Pick an agent to chat with. |
+| agents.id | Id |
+| agents.model | Model: {model} |
+| agents.knowledge | Knowledge ({n} files) |
+| agents.knowledge.docs | Reference notes |
+| agents.knowledge.examples | Examples |
+| agents.personality.more | Show more |
+| agents.personality.less | Show less |
+| agents.chat | Chat with {firstName} |
+| agents.loading | Loading agents... |
+| agents.empty | No agents found. Check that the .claude/agents folder is in your repository. The Guide explains how. |
+| agents.error | Couldn't load the agents. Try again. |
+| agents.offline | You're offline. Agents need a connection. |
+| agents.signedInAs | Signed in as {email} |
+
+## Agent Console: chat
+
+| Key | String |
+|---|---|
+| chat.title | Chat with {firstName} |
+| chat.back | Agents |
+| chat.composer.label | Message to {firstName} |
+| chat.send | Send |
+| chat.stop | Stop |
+| chat.stopped | Stopped |
+| chat.replying | {firstName} is replying. |
+| chat.replied | {firstName} replied. |
+| chat.jump | Jump to latest |
+| chat.empty | Ask {firstName} for help. For example: |
+| chat.suggest1 | What can you help me with? |
+| chat.suggest2 | Draft a short blog post about pricing. |
+| chat.suggest3 | Check the library for gaps. |
+| chat.error.generic | Something went wrong and the reply stopped. Try again. |
+| chat.error.declined | {firstName} can't help with that request. Try rewording it. |
+| chat.error.cutoff | The reply was cut off because it got too long. |
+| chat.continue | Ask to continue |
+| chat.error.budget | The daily limit for AI use has been reached. It resets tomorrow. |
+| chat.error.rateLimit | You're sending messages too fast. Wait a minute and try again. |
+| chat.offline | You're offline. Your draft is kept. Connect to send it. |
+| chat.handoff.title | This is taking a while |
+| chat.handoff.body | {firstName} has done part of the work and saved it. Keep going in the background and we'll show you when it's ready. |
+| chat.handoff.continue | Keep going in the background |
+| chat.handoff.announce | {firstName} needs more time. You can keep going in the background. |
+| job.running | {firstName} is working in the background. You can leave this page open or come back. |
+| job.done | {firstName} finished. |
+| job.paused | {firstName} paused after a long run. Your work is saved. |
+| job.continue | Continue |
+| job.error | The background job stopped. Your work so far is saved. |
+| job.offline | You're offline. The job keeps running. We'll check again when you're back. |
+
+## Agent Console: proposal, review, approve
+
+| Key | String |
+|---|---|
+| proposal.ready | Proposal ready. |
+| proposal.card.title | {firstName} proposed {n} changes (singular: 1 change) |
+| proposal.card.review | Review changes |
+| proposal.card.rejected | Sent back |
+| proposal.card.conflict | The site changed. This proposal needs a redo. |
+| proposal.card.committing | Publishing... |
+| proposal.card.published | Published |
+| proposal.viewCommit | View commit on GitHub |
+| review.title | Review {n} changes |
+| review.from | From {firstName}, {time} |
+| review.file.new | New |
+| review.file.changed | Changed |
+| review.file.deleted | Deleted |
+| review.file.counts | {a} added, {r} removed |
+| review.diff.added | added (hidden text) |
+| review.diff.removed | removed (hidden text) |
+| review.diff.unchanged | unchanged (hidden text) |
+| review.diff.gap | {n} unchanged lines |
+| review.expand | Show all {n} changed lines |
+| review.skipToActions | Skip to Send back and Approve |
+| review.approve | Approve... |
+| review.reject | Send back |
+| review.rejecting | Sending back... |
+| review.rejected | Sent back to {firstName}. |
+| review.reject.error | Couldn't send it back. Try again. |
+| review.discard | Discard this proposal |
+| review.loading | Loading the changes... |
+| review.error | Couldn't load the changes. Try again. |
+| review.empty | This proposal has no changes. |
+| review.offline | You're offline. Approving and sending back need a connection. |
+| review.conflict | The site changed after this was proposed. Ask {firstName} to redo it. |
+| review.conflict.redo | Ask {firstName} to redo it |
+| review.rejectedPath | This proposal touches files agents aren't allowed to change. Nothing was published. |
+| review.alreadyApproved | This was already published. |
+| review.alreadyRejected | You already sent this back. |
+| confirm.title | Approve and publish? |
+| confirm.body | {n} files will be committed to the site on GitHub. The site redeploys in about a minute. You can roll back from Netlify. |
+| confirm.body.one | 1 file will be committed to the site on GitHub. The site redeploys in about a minute. You can roll back from Netlify. |
+| confirm.cancel | Cancel |
+| confirm.approve | Approve and commit {n} files (singular: Approve and commit 1 file) |
+| confirm.approving | Committing... |
+| confirm.error.network | Couldn't reach the server. Nothing was published unless you see "Committed". Try again. |
+| confirm.error.generic | Something went wrong and nothing was published. Try again. |
+| result.title | Committed {n} files (singular: Committed 1 file) |
+| result.body | Deploying now. The site updates in about a minute. |
+| result.committed | Committed {n} files. Deploying now. |
+| result.mayBeLive | The site should be live now. |
+| result.openSite | Open the site |
+| result.backToChat | Back to chat |
+| result.statusError | Committed, but we couldn't check the deploy. Open the site in a minute to see it. |
+
+## Agent Console: session expired
+
+| Key | String |
+|---|---|
+| session.expired.title | Please sign in again |
+| session.expired.body | Your session ended. Your proposal is saved. |
+| session.expired.signin | Sign in |
+| session.expired.lost | Your proposal is saved. Sign in, then open it from the list. |
+| session.expired.lostNoList | Your proposal is saved. Sign in, then ask the agent to show it again. |
+
+## Hero copy (Home page)
+
+h1: `The Solo Journal`
+Tagline (p, large): `Resources and tools to help you create a profitable business`
+Sub-line: `Articles, trainings and downloads you can use on your phone, even without signal.`
+Primary button: `Browse the library`. Secondary link: `How it works`.
+
+## Accessible names and misc
+
+- Tab bar icons are `aria-hidden`; the label text is the name.
+- External links: visible text plus a visually hidden " (opens in a new tab)".
+- File links: "{title}, {PDF|DOCX|XLSX}, {size}" (example: "Pricing worksheet, PDF, 240 KB").
+- Diff marker column: aria-hidden characters `+` `-`; the hidden words from `review.diff.*` carry the meaning.
+- Live-region announcements use the same strings as the visible ones, never different wording.

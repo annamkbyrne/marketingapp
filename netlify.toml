@@ -1,0 +1,68 @@
+# The Solo Journal: static Astro site + Netlify Functions + one edge function (member-gate).
+# This file is public. NO secrets and no [build.environment] / [context.*.environment] blocks:
+# variables here do not reach functions. Set env vars in the Netlify UI with Functions scope.
+# Owner: netlify-engineer. CSP and header changes need security-expert sign-off.
+
+[build]
+  command = "npm run build"   # astro build && pagefind --site dist
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  # Files read at runtime (agents-list, agent prompts, knowledge notes) must be shipped with the functions.
+  # "!" patterns exclude files; verify bundle size after a deploy.
+  included_files = [
+    ".claude/agents/**",
+    "knowledge/*/docs/**",
+    "knowledge/*/examples/**",
+    "!**/node_modules/**",
+    "!**/*.png",
+    "!**/*.jpg",
+    "!**/*.webp",
+  ]
+
+# Routes: every function declares its own `config.path` (e.g. "/api/auth/login"), so no
+# [[redirects]] to /.netlify/functions/:splat are needed.
+# The member-gate edge function declares `config.path` in netlify/edge-functions/member-gate.ts
+# (["/library/*", "/downloads/*", "/files/*"]), so it is not repeated here (it would run twice).
+
+# Custom headers apply to static files only. Functions and edge functions set their own headers
+# (cache-control: no-store, nosniff).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # TODO(Rook): confirm connect-src for Supabase (https://*.supabase.co) and whether wss:// is needed.
+    # Astro may emit small inline scripts/styles: Remy to confirm; prefer external files over loosening script-src.
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+
+# The service worker must always revalidate so updates ship.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# Manifest: short revalidated cache.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+    Content-Type = "application/manifest+json"
+
+# Hashed Astro assets never change.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Pagefind index files are content-hashed per build but not by name: revalidate.
+[[headers]]
+  for = "/pagefind/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
