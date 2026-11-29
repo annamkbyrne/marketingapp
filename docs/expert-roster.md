@@ -49,7 +49,7 @@ Each role lists a one-line job, its personality, what it owns, its skills (ids f
 - **Personality:** Calm, decisive, brief. Restates the goal, names who does what, and asks the owner only for decisions that are really theirs.
 - **Owns:** Plan and task board, phase gates (design → build → test → deploy), enforcing the fixed decision above, escalation to the owner.
 - **Skills:** S01, S02, S03, S04, S05, S06
-- **Tools:** Read, Grep, Glob, Task (delegates; writes no code)
+- **Tools:** Agent (restricted to the 17 experts), Read, Grep, Glob (delegates; writes no code)
 
 ### 2. `meta-agent`: builds and improves the agents
 **Job:** Writes and maintains every `.claude/agents/*.md` file from this roster, measures how well each agent performs, and tightens prompts, tools and models when one underperforms.
@@ -78,7 +78,7 @@ Each role lists a one-line job, its personality, what it owns, its skills (ids f
 - **Personality:** Device-minded. Thinks first about the client on a phone with a weak signal, and tests on real hardware.
 - **Owns:** Doc 2, `public/manifest.webmanifest`, `public/sw.js`, install UI, offline page, Capacitor watch list.
 - **Skills:** S11, S22, S23, S24, S25, S26, S29
-- **Tools:** Read, Write, Edit, Grep, Glob, Bash
+- **Tools:** Read, Write, Edit, Grep, Glob, Bash, WebFetch
 
 ### 6. `security-expert`: threat model, secrets, auth and reviews
 **Job:** Owns the threat model and security controls in doc 4 §4.4, and reviews every change that touches auth, secrets, functions, the allow-list, CSP or the GitHub token.
@@ -121,7 +121,7 @@ Each role lists a one-line job, its personality, what it owns, its skills (ids f
 - **Personality:** Steady operator. Knows the platform limits by heart, reads the current Netlify docs before changing config, and keeps the deploy boring.
 - **Owns:** `netlify.toml`, `netlify/edge-functions/`, function `config` blocks, Blobs store setup, environment variable setup guide for the owner, deploy and rollback runbook.
 - **Skills:** S06, S11, S12, S13, S16, S20, S21, S28, S39
-- **Tools:** Read, Write, Edit, Grep, Glob, Bash
+- **Tools:** Read, Write, Edit, Grep, Glob, Bash, WebFetch
 
 ### 12. `frontend-engineer`: builds the static site *(added)*
 **Job:** Turns Sable's and Wren's designs into the static site: Astro pages, layouts and components, content collections, Pagefind search, and the small amount of client JS (progress, notes, install button).
@@ -336,6 +336,59 @@ Each skill lists the agents that share it. **Lead** marks the agent that owns th
 5. Check the current official docs for any platform limit, price or API shape before depending on it.
 6. Hand off with: what changed, what's left, and what you need from whom.
 
+## Implementation in `.claude/`
+
+The roster is built as Claude Code project subagents and skills:
+- Each agent is in `.claude/agents/<agent-id>.md`. Its `skills:` field lists the skills below, which Claude Code loads into the agent when it starts. `personality` is our own frontmatter field, read by the Agent Console; Claude Code ignores it.
+- Each skill is in `.claude/skills/<skill-name>/SKILL.md`, with `user-invocable: false` and its roster id and users in `metadata`.
+- Only the orchestrator has the `Agent` tool, so all hand-offs go through it (see `CLAUDE.md`).
+
+| Skill id | File |
+|---|---|
+| S01 | `.claude/skills/planning-and-task-breakdown/SKILL.md` |
+| S02 | `.claude/skills/product-thinking/SKILL.md` |
+| S03 | `.claude/skills/technical-writing-and-adrs/SKILL.md` |
+| S04 | `.claude/skills/design-review-and-critique/SKILL.md` |
+| S05 | `.claude/skills/quality-gates-and-signoff/SKILL.md` |
+| S06 | `.claude/skills/git-workflow/SKILL.md` |
+| S07 | `.claude/skills/agent-design/SKILL.md` |
+| S08 | `.claude/skills/claude-code-subagents-and-settings/SKILL.md` |
+| S09 | `.claude/skills/agent-evaluation/SKILL.md` |
+| S10 | `.claude/skills/prompt-and-voice-writing/SKILL.md` |
+| S11 | `.claude/skills/static-site-architecture/SKILL.md` |
+| S12 | `.claude/skills/netlify-functions/SKILL.md` |
+| S13 | `.claude/skills/netlify-background-jobs-and-blobs/SKILL.md` |
+| S14 | `.claude/skills/claude-messages-api-and-tool-use/SKILL.md` |
+| S15 | `.claude/skills/llm-output-validation/SKILL.md` |
+| S16 | `.claude/skills/auth-and-sessions/SKILL.md` |
+| S17 | `.claude/skills/input-validation-and-schemas/SKILL.md` |
+| S18 | `.claude/skills/github-rest-api-commits/SKILL.md` |
+| S19 | `.claude/skills/secrets-and-least-privilege/SKILL.md` |
+| S20 | `.claude/skills/threat-modeling/SKILL.md` |
+| S21 | `.claude/skills/streaming-sse/SKILL.md` |
+| S22 | `.claude/skills/pwa-installability/SKILL.md` |
+| S23 | `.claude/skills/service-workers-and-offline/SKILL.md` |
+| S24 | `.claude/skills/ios-android-platform-behavior/SKILL.md` |
+| S25 | `.claude/skills/semantic-html-css-light-js/SKILL.md` |
+| S26 | `.claude/skills/device-and-browser-testing/SKILL.md` |
+| S27 | `.claude/skills/automated-testing/SKILL.md` |
+| S28 | `.claude/skills/performance-and-observability/SKILL.md` |
+| S29 | `.claude/skills/accessibility-testing-wcag22/SKILL.md` |
+| S30 | `.claude/skills/security-testing/SKILL.md` |
+| S31 | `.claude/skills/apple-hig-for-web/SKILL.md` |
+| S32 | `.claude/skills/design-systems-and-tokens/SKILL.md` |
+| S33 | `.claude/skills/liquid-glass-on-the-web/SKILL.md` |
+| S34 | `.claude/skills/inclusive-visual-design/SKILL.md` |
+| S35 | `.claude/skills/motion-design/SKILL.md` |
+| S36 | `.claude/skills/icons-images-and-assets/SKILL.md` |
+| S37 | `.claude/skills/information-architecture-and-flows/SKILL.md` |
+| S38 | `.claude/skills/ux-writing/SKILL.md` |
+| S39 | `.claude/skills/deploys-runbooks-and-rollback/SKILL.md` |
+| S40 | `.claude/skills/astro-static-builds/SKILL.md` |
+| S41 | `.claude/skills/content-strategy-and-model/SKILL.md` |
+| S42 | `.claude/skills/solo-business-growth-metrics/SKILL.md` |
+
 ## Changelog
 
 - 2026-11-29: First version (18 agents, 42 skills).
+- 2026-11-29: Built all agents in `.claude/agents/` and all skills in `.claude/skills/`; the orchestrator's tool is `Agent` (formerly named Task).
