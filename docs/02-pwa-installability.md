@@ -1,0 +1,125 @@
+# 2. PWA installability: iPhone and Android
+
+## Minimum requirements (all platforms)
+
+From MDN, "Making PWAs installable":
+
+1. **A web app manifest**, linked from **every page**: `<link rel="manifest" href="/manifest.webmanifest">`.
+2. **Served over HTTPS** (or `localhost` / `127.0.0.1` in development). Netlify serves HTTPS by default, including on Deploy Previews.
+3. **A service worker is not required for installability** in current browsers, but we need one for offline reading. (Chrome stopped requiring a service worker with a fetch handler for menu installs in version 108 on mobile.)
+
+### Required manifest members (Chromium: Chrome, Edge, Samsung Internet)
+
+Chrome's install criteria (web.dev) before it fires `beforeinstallprompt` and shows its install promotion:
+
+- `name` or `short_name`
+- `icons` including a **192px** and a **512px** icon
+- `start_url`
+- `display`: one of `fullscreen`, `standalone`, `minimal-ui`, `window-controls-overlay`
+- `prefer_related_applications` absent or `false`
+- the app is not already installed
+- user engagement: at least one click or tap on the page, and at least 30 seconds viewing it, at any time
+
+### Our manifest
+
+```json
+{
+  "id": "/",
+  "name": "The Solo Journal",
+  "short_name": "Solo Journal",
+  "description": "Your library of articles, trainings and resources.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screens/home-narrow.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Home: continue where you left off" }
+  ],
+  "shortcuts": [
+    { "name": "Downloads", "url": "/downloads/" },
+    { "name": "Search", "url": "/search/" }
+  ]
+}
+```
+
+- `description` and `screenshots` are shown in the install prompt **on Android only** (MDN). Worth adding: they explain why to install.
+- `id` gives the app a stable identity (iOS supports Manifest ID since 16.4, per WebKit).
+- The Agent Console is **not** a separate PWA. It lives at `/console/` inside the same scope but is only reachable after its own login (doc 4).
+
+### iOS extras in `<head>`
+
+```html
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+```
+
+Use `env(safe-area-inset-*)` padding in CSS so content clears the notch and home indicator in standalone mode.
+
+## Android
+
+- **Chrome on devices with Google Mobile Services** and **Samsung Internet on Samsung devices** install PWAs as **WebAPKs**: a real launcher entry, app switcher entry, and system settings entry (MDN).
+- Firefox, Edge, Opera and others on Android add a browser-badged home screen shortcut instead.
+- **Custom install button**: listen for `beforeinstallprompt`, call `preventDefault()`, keep the event, and call `prompt()` from our own "Install the app" button. Show the button only when the event has fired. Chrome throttles the prompt after a user dismisses it, and an installed app never prompts again (test in a fresh profile).
+- **Play Store (optional)**: an installable PWA can be packaged for Google Play with PWABuilder (Trusted Web Activity). No code change needed.
+
+## iPhone and iPad
+
+- **Installing**: on iOS 16.4 and later, from the **Share menu → Add to Home Screen** in Safari, Chrome, Edge, Firefox and Orion; on 16.3 and earlier, Safari only (MDN).
+- **No `beforeinstallprompt` on iOS** (MDN: "This is not supported on iOS"). So we show our own short instructions to iOS users who are not already in standalone mode: "Tap Share, then Add to Home Screen", with an icon. Detect standalone with `window.matchMedia('(display-mode: standalone)').matches || navigator.standalone`.
+- **Web Push and Badging**: supported for Home Screen web apps since **iOS/iPadOS 16.4** (WebKit). Only after the app is added to the Home Screen, and the permission request must come from a user gesture (a button tap). Plan push as an optional later feature (review reminders from `review_after_days`).
+- **Storage**: Safari's Intelligent Tracking Prevention can delete a site's script-writable storage after 7 days of Safari use without interaction, but a Home Screen web app has its own counter that matches actual use of the app, and WebKit says first-party data in such apps is not expected to be deleted (WebKit, via OpenPWA summary). Storage can still be evicted under storage pressure or quota. Since Safari 17 / iOS 17, `navigator.storage.persist()` is supported and WebKit grants it based on heuristics such as being opened as a Home Screen web app (WebKit "Updates to Storage Policy").
+  - **Design rule**: the device is a cache, not the source of truth. Content can always be re-downloaded. Reading progress and reflection answers are the only device-only data: call `navigator.storage.persist()` after install, and offer "Export my notes" so a client can keep a copy.
+
+## Offline: the service worker
+
+From MDN "Using Service Workers": register with `navigator.serviceWorker.register('/sw.js')` (scope `/`); `install` populates caches (wrap in `event.waitUntil`); `activate` deletes old caches (`caches.keys()` then `caches.delete()` for anything not in the current version); `fetch` answers requests with `event.respondWith()`. A new worker waits until old pages close unless it calls `skipWaiting()` and `clients.claim()`.
+
+Our caching plan:
+
+| Request | Strategy | Why |
+|---|---|---|
+| App shell (HTML layout, CSS, JS, icons, `/offline/`) | Precache on `install`, versioned cache name | App opens instantly and offline |
+| Content pages and `/content/index.json` | Stale-while-revalidate | Fast, and refreshed in the background |
+| Images | Cache-first with a size cap | Saves data on phones |
+| Downloadable files | Network only, **unless** the client taps "Save for offline", then put in a `downloads` cache | Don't fill the phone with files nobody asked for |
+| `/api/*` (functions), `/console/*` | **Network only, never cache** | Agent chat, proposals and auth must never be served stale or stored on the device |
+| Navigation when offline and not cached | Fallback to `/offline/` | Friendly message instead of the browser error |
+
+Update flow: when a new worker is waiting, show "A new version is ready. Refresh" and call `skipWaiting()` only when the user taps it. This avoids switching code under a page mid-read. Every approved agent change redeploys the site, so this flow will be used often.
+
+Hand-writing `sw.js` is fine at this size. Workbox (open source) is an option if the caching rules grow.
+
+## When would we need a native wrapper such as Capacitor?
+
+[Capacitor](https://capacitorjs.com/docs/) is a native runtime that runs our web app inside a native iOS/Android shell and gives it access to native SDKs; it also supports shipping the same code as a PWA. We do **not** need it for the first version. Reasons to add it later:
+
+| Need | PWA today | Capacitor |
+|---|---|---|
+| Listing in the **Apple App Store** | Not possible as a PWA | Yes (Apple may reject apps that are only a wrapped website; the app must feel like an app, see App Store Review Guidelines on minimum functionality) |
+| Listing in **Google Play** | Possible via Trusted Web Activity (PWABuilder) | Yes |
+| **In-app purchases / store subscriptions** | No | Yes, via store billing plugins (and store fees and rules apply) |
+| **Push notifications on iOS** without asking users to add to Home Screen first, or on iOS older than 16.4 | No | Yes (APNs) |
+| **Background downloads / background sync on iOS** (e.g. pre-download a whole training) | Limited: Background Sync and Periodic Sync are Chromium-only | Yes |
+| Device APIs Safari doesn't expose (HealthKit, contacts, Bluetooth, native share targets on iOS, biometrics as app lock) | Partly or not at all | Yes |
+| Large offline libraries that must never be evicted | Best-effort, see storage above | App storage is not subject to browser eviction |
+
+**Recommendation**: ship as a PWA. Revisit Capacitor only if the owner wants App Store presence, store-billed subscriptions, or reliable iOS push for clients who won't add the app to their Home Screen. The static-site architecture (doc 3) is compatible with Capacitor later: its web assets can be the Capacitor `webDir`, with functions called by absolute URL.
+
+## Sources
+
+- MDN, Making PWAs installable: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable
+- MDN, Web app manifest: https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest
+- MDN, Using Service Workers: https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers
+- web.dev, What does it take to be installable?: https://web.dev/articles/install-criteria
+- WebKit, Web Push for Web Apps on iOS and iPadOS: https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/
+- WebKit, Updates to Storage Policy: https://webkit.org/blog/14403/updates-to-storage-policy/
+- OpenPWA, Safari's 7-day cap on script-writable storage: https://openpwa.net/reference/storage/safari-seven-day-cap/
+- Capacitor docs and PWA support: https://capacitorjs.com/docs/ , https://capacitorjs.com/docs/web/progressive-web-apps
+- PWABuilder: https://docs.pwabuilder.com/
