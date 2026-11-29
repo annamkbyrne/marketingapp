@@ -124,3 +124,9 @@ export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
     consoleOwnerIds: ids.length ? ids : null,
   };
 }
+
+/** GitHub client config for Kai's github.ts, or null if the token or repo is missing (→ 503 not_configured). */
+export function githubCfg(cfg: AppConfig): { repo: string; branch: string; token: string; apiUrl: string } | null {
+  const { token, repo, branch, apiUrl } = cfg.github;
+  return token && repo ? { repo, branch, token, apiUrl } : null;
+}

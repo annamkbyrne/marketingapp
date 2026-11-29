@@ -127,6 +127,8 @@ export type Proposal = {
   status: "pending" | "committing" | "committed" | "conflict" | "rejected";
   files: ProposalFile[];
   commitSha?: string;
+  /** Set on "conflict": the file whose blob changed since the proposal (empty if the branch moved during the ref update). */
+  conflictPaths?: string[];
 };
 
 export type ValidateResult = { ok: true } | { ok: false; reason: string };
@@ -155,8 +157,8 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
   }
 
   await opts.save({ ...p, status: "committing" });
-  const conflict = async (): Promise<Proposal> => {
-    const out: Proposal = { ...p, status: "conflict" };
+  const conflict = async (paths: string[] = []): Promise<Proposal> => {
+    const out: Proposal = { ...p, status: "conflict", conflictPaths: paths };
     await opts.save(out);
     return out;
   };
@@ -176,7 +178,7 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
         if (e instanceof GitHubError && e.status === 404) current = null;
         else throw e;
       }
-      if (current !== expected) return await conflict();
+      if (current !== expected) return await conflict([f.path]);
     }
 
     const tree = await call(cfg, "POST", "/git/trees", {

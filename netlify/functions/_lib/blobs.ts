@@ -82,3 +82,65 @@ export async function setJSON(name: StoreName, key: string, value: unknown, cond
 export async function deleteKey(name: StoreName, key: string): Promise<void> {
   await store(name).delete(key);
 }
+
+// ---------------------------------------------------------------- proposals
+
+import { randomBytes } from "node:crypto";
+import { ProposalRecordSchema, UsageRecordSchema, PROPOSAL_ID, type ProposalRecord, type UsageRecord } from "./schemas";
+
+export function newProposalId(): string {
+  return `p_${randomBytes(16).toString("base64url")}`; // 22 chars
+}
+
+/** Load and RE-VALIDATE a stored proposal (a tampered or corrupt record is treated as missing, and logged by the caller). */
+export async function loadProposal(id: string): Promise<{ record: ProposalRecord; etag?: string } | null | "invalid"> {
+  if (!PROPOSAL_ID.test(id)) return null;
+  const r = await getJSON<unknown>("proposals", id);
+  if (!r) return null;
+  const parsed = ProposalRecordSchema.safeParse(r.value);
+  return parsed.success ? { record: parsed.data, etag: r.etag } : "invalid";
+}
+
+// ---------------------------------------------------------------- usage (daily token budget, api.md "Usage record")
+
+export const usageKey = (d = new Date()) => `day/${d.toISOString().slice(0, 10)}`;
+
+export async function readUsage(now = new Date()): Promise<UsageRecord> {
+  const r = await getJSON<unknown>("usage", usageKey(now));
+  const p = UsageRecordSchema.safeParse(r?.value);
+  return p.success ? p.data : { inputTokens: 0, outputTokens: 0, requests: 0 };
+}
+
+export async function budgetLeft(budget: number, now = new Date()): Promise<boolean> {
+  const u = await readUsage(now);
+  return u.inputTokens + u.outputTokens < budget;
+}
+
+/** Read-modify-write; a small overshoot from concurrent chats is acceptable (api.md). */
+export async function addUsage(inputTokens: number, outputTokens: number, now = new Date()): Promise<void> {
+  const u = await readUsage(now);
+  await setJSON("usage", usageKey(now), {
+    inputTokens: u.inputTokens + inputTokens,
+    outputTokens: u.outputTokens + outputTokens,
+    requests: u.requests + 1,
+  });
+}
+
+// ---------------------------------------------------------------- one open stream per user (Rook T10, §3.4)
+
+export const LOCK_TTL_MS = 70_000;
+
+export async function acquireChatLock(userId: string, nowMs = Date.now()): Promise<boolean> {
+  const key = `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`;
+  const value = { expiresAt: nowMs + LOCK_TTL_MS };
+  if ((await setJSON("locks", key, value, { onlyIfNew: true })).modified) return true;
+  const cur = await getJSON<{ expiresAt?: number }>("locks", key);
+  if (!cur) return (await setJSON("locks", key, value, { onlyIfNew: true })).modified;
+  if (typeof cur.value?.expiresAt === "number" && cur.value.expiresAt > nowMs) return false;
+  // Expired (a crashed instance never released it): take it over only if nobody else did first.
+  return cur.etag ? (await setJSON("locks", key, value, { onlyIfMatch: cur.etag })).modified : false;
+}
+
+export async function releaseChatLock(userId: string): Promise<void> {
+  await deleteKey("locks", `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`);
+}
