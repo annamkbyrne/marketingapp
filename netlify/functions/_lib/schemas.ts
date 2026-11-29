@@ -31,7 +31,7 @@ export const ChatRequest = z
     messages: z.array(MessageParam).min(1).max(60),
   })
   .strict()
-  .refine((b) => b.messages[b.messages.length - 1].role === "user", { message: "last message must be from the user" });
+  .refine((b) => b.messages.length > 0 && b.messages[b.messages.length - 1]?.role === "user", { message: "last message must be from the user" });
 export type ChatRequestIn = z.infer<typeof ChatRequest>;
 
 export type TextMessage = { role: "user" | "assistant"; content: string };

@@ -1,0 +1,94 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { getConfig, validateOverrideUrl, ConfigError, PROD_ANTHROPIC_URL, PROD_GITHUB_API_URL } from "../../../netlify/functions/_lib/config";
+import { makeClient } from "../../../netlify/functions/_lib/claude";
+import handler from "../../../netlify/functions/config.mts";
+import { assertSecureHeaders, captureLogs, ctx, req, setTestEnv, SUPA } from "./harness";
+
+const env = (o: Record<string, string>) => ({ SUPABASE_URL: SUPA, SUPABASE_ANON_KEY: "anon", ...o });
+
+describe("getConfig: upstream overrides (Rook §3.5, §5.33-36)", () => {
+  let logs: string[];
+  beforeEach(() => { logs = captureLogs(); });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("ignores ANTHROPIC_BASE_URL / GITHUB_API_URL without the flag, and logs the NAME only", () => {
+    const c = getConfig(env({ ANTHROPIC_BASE_URL: "http://evil.example", GITHUB_API_URL: "https://evil.example" }));
+    expect(c.anthropic.baseURL).toBe(PROD_ANTHROPIC_URL);
+    expect(c.github.apiUrl).toBe(PROD_GITHUB_API_URL);
+    expect(logs.join("\n")).toContain("override_ignored");
+    expect(logs.join("\n")).toContain("ANTHROPIC_BASE_URL");
+    expect(logs.join("\n")).not.toContain("evil.example");
+  });
+
+  it("ignores overrides in production even with the flag (env CONTEXT or context.deploy.context)", () => {
+    const o = { ALLOW_TEST_OVERRIDES: "1", ANTHROPIC_BASE_URL: "http://127.0.0.1:9999/anthropic" };
+    expect(getConfig(env({ ...o, CONTEXT: "production" })).anthropic.baseURL).toBe(PROD_ANTHROPIC_URL);
+    expect(getConfig(env({ ...o, CONTEXT: "dev" }), { deploy: { context: "production" } }).anthropic.baseURL).toBe(PROD_ANTHROPIC_URL);
+    expect(getConfig(env({ ...o, CONTEXT: "dev" })).anthropic.baseURL).toBe("http://127.0.0.1:9999/anthropic");
+  });
+
+  it("an honoured override must be https or loopback http, else a startup error", () => {
+    const o = { ALLOW_TEST_OVERRIDES: "1", CONTEXT: "dev" };
+    expect(() => getConfig(env({ ...o, ANTHROPIC_BASE_URL: "http://example.com" }))).toThrow(ConfigError);
+    expect(() => getConfig(env({ ...o, GITHUB_API_URL: "ftp://127.0.0.1" }))).toThrow(ConfigError);
+    expect(() => validateOverrideUrl("X", "http://user:pw@localhost:1")).toThrow(ConfigError);
+    expect(getConfig(env({ ...o, GITHUB_API_URL: "http://localhost:9999/github/" })).github.apiUrl).toBe("http://localhost:9999/github");
+  });
+
+  it("SUPABASE_URL must be https://<ref>.supabase.co outside test mode; localhost only with overrides", () => {
+    expect(getConfig(env({ SUPABASE_URL: "https://evil.example" })).supabase).toBeNull();
+    expect(getConfig(env({ SUPABASE_URL: "http://abcdefghijklmnopqrst.supabase.co" })).supabase).toBeNull();
+    expect(getConfig(env({ SUPABASE_URL: "https://x.supabase.co.evil.example" })).supabase).toBeNull();
+    expect(getConfig(env({ SUPABASE_URL: "http://localhost:8888/supabase" })).supabase).toBeNull();
+    expect(getConfig(env({ SUPABASE_URL: "http://localhost:8888/supabase", ALLOW_TEST_OVERRIDES: "1", CONTEXT: "dev" })).supabase?.url).toBe("http://localhost:8888/supabase");
+    expect(getConfig(env({ SUPABASE_URL: "https://auth.example.com", SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com" })).supabase?.url).toBe("https://auth.example.com");
+    expect(getConfig(env({})).supabase?.url).toBe(SUPA);
+    expect(logs.join("\n")).not.toContain("evil.example");
+  });
+
+  it("the Anthropic client ALWAYS gets an explicit baseURL, even if ANTHROPIC_BASE_URL is in the env (T16)", () => {
+    vi.stubEnv("ANTHROPIC_BASE_URL", "http://evil.example");
+    try {
+      const c = getConfig(env({ ANTHROPIC_BASE_URL: "http://evil.example" }));
+      expect(makeClient({ apiKey: "k", baseURL: c.anthropic.baseURL }).baseURL).toBe(PROD_ANTHROPIC_URL);
+      expect(makeClient({ apiKey: "k" }).baseURL).toBe(PROD_ANTHROPIC_URL); // even if a caller forgets
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it("budget defaults to 2,000,000 and parses DAILY_TOKEN_BUDGET", () => {
+    expect(getConfig(env({})).dailyTokenBudget).toBe(2_000_000);
+    expect(getConfig(env({ DAILY_TOKEN_BUDGET: "500" })).dailyTokenBudget).toBe(500);
+    expect(getConfig(env({ DAILY_TOKEN_BUDGET: "-1" })).dailyTokenBudget).toBe(2_000_000);
+  });
+});
+
+describe("GET /api/config", () => {
+  beforeEach(() => { captureLogs(); setTestEnv(); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+
+  it("returns exactly the two public keys (Rook §5.40)", async () => {
+    const res = await handler(req("/api/config", { token: null }), ctx());
+    assertSecureHeaders(res);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(Object.keys(body).sort()).toEqual(["supabaseAnonKey", "supabaseUrl"]);
+    expect(JSON.stringify(body)).not.toMatch(/sk-ant|github_pat/);
+  });
+
+  it("503 when the Supabase URL is not a real Supabase project (fail closed, §5.36)", async () => {
+    setTestEnv({ SUPABASE_URL: "https://evil.example" });
+    const res = await handler(req("/api/config", { token: null }), ctx());
+    assertSecureHeaders(res);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: { code: "not_configured", message: expect.any(String) } });
+  });
+
+  it("405 for POST and OPTIONS", async () => {
+    for (const method of ["POST", "OPTIONS"]) {
+      const res = await handler(req("/api/config", { method, token: null, origin: null }), ctx());
+      assertSecureHeaders(res);
+      expect(res.status).toBe(405);
+      expect(res.headers.get("allow")).toBe("GET");
+    }
+  });
+});

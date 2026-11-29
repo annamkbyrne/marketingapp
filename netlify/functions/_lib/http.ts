@@ -25,7 +25,7 @@ export function json(status: number, body: unknown, extra: Record<string, string
 export type ErrorCode =
   | "bad_request" | "unauthorized" | "bad_origin" | "forbidden" | "not_found" | "method_not_allowed"
   | "wrong_status" | "too_large" | "unsupported_media_type" | "not_allowed" | "busy" | "budget_exceeded"
-  | "upstream_error" | "auth_unavailable" | "not_configured";
+  | "upstream_error" | "auth_unavailable" | "not_configured" | "internal";
 
 const MESSAGES: Record<ErrorCode, string> = {
   bad_request: "The request wasn't valid.",
@@ -43,6 +43,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   upstream_error: "A service we depend on had a problem. Try again.",
   auth_unavailable: "Couldn't check your sign-in. Try again.",
   not_configured: "The console isn't set up yet.",
+  internal: "Something went wrong. Try again.",
 };
 
 export function errorResponse(status: number, code: ErrorCode, extraBody: Record<string, unknown> = {}, extraHeaders: Record<string, string> = {}): Response {

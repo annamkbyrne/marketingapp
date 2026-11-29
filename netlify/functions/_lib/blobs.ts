@@ -144,3 +144,9 @@ export async function acquireChatLock(userId: string, nowMs = Date.now()): Promi
 export async function releaseChatLock(userId: string): Promise<void> {
   await deleteKey("locks", `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`);
 }
+
+/** Compare-and-swap update of a proposal. Refuses (modified: false) without an etag rather than write unconditionally. */
+export async function casProposal(id: string, etag: string | undefined, next: ProposalRecord): Promise<boolean> {
+  if (!etag) return false;
+  return (await setJSON("proposals", id, next, { onlyIfMatch: etag })).modified;
+}
