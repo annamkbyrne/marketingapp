@@ -19,28 +19,28 @@ Every agent also has its own knowledge folder, `knowledge/<agent-name>/`. It hol
 
 Each agent's "Before you answer" section tells it to read its whole folder first and to prefer it over memory. Run all the examples with `cd knowledge && npm install && npm test`. The index is `knowledge/README.md`.
 
-Eighteen project subagents live in `.claude/agents/`, and 42 project skills live in `.claude/skills/<skill-name>/SKILL.md`. Each agent lists its skills in its `skills:` field. Claude Code loads those skills into the agent when it starts, so the skills are the shared standards the agents follow. The skills are set `user-invocable: false`, so they stay out of the `/` menu.
+Eighteen project subagents live in `.claude/agents/`, and 42 project skills live in `.claude/skills/<skill-name>/SKILL.md`. Each agent has a first name, a personality and a model chosen for its job (see `docs/agent-brains.md`). Each agent lists its skills in its `skills:` field. Claude Code loads those skills into the agent when it starts, so the skills are the shared standards the agents follow. The skills are set `user-invocable: false`, so they stay out of the `/` menu.
 
 | Agent | Role |
 |---|---|
-| `orchestrator` | Runs the team: plans, dispatches, routes hand-offs, enforces gates, reports to the owner |
-| `meta-agent` | Builds and improves the agents and skills |
-| `software-architect` | System design, ADRs, interfaces |
-| `api-integration-expert` | Claude API, Claude Code, GitHub REST API, libraries |
-| `mobile-pwa-expert` | Manifest, service worker, offline, iOS and Android |
-| `security-expert` | Threat model, secrets, auth, allow-list, security sign-off |
-| `agent-console-engineer` | The Agent Console: chat, jobs, proposals, approve → commit |
-| `ui-designer-apple-liquid-glass` (Sable) | Apple-inspired Liquid Glass visual design and tokens |
-| `ux-designer-apple-hig` (Wren) | Flows and interaction following Apple's Human Interface Guidelines |
-| `qa-engineer` | Tests and the release test report |
-| `netlify-engineer` | `netlify.toml`, Functions config, Blobs, env vars, deploys |
-| `frontend-engineer` | Astro pages, components, Pagefind, client JS |
-| `accessibility-specialist` | WCAG 2.2 AA by design, audits, sign-off |
-| `content-strategist` | Content model, voice, growth metrics |
-| `content-editor` | Writes the library in the owner's voice |
-| `performance-engineer` | Budgets and speed on real phones |
-| `technical-writer` | Docs, owner guides, changelog |
-| `release-manager` | Release checklist, sign-offs, rollback |
+| `orchestrator` (Atlas, opus) | Runs the team: plans, dispatches, routes hand-offs, enforces gates, reports to the owner |
+| `meta-agent` (Ada, sonnet) | Builds and improves the agents and skills |
+| `software-architect` (Arlo, opus) | System design, ADRs, interfaces |
+| `api-integration-expert` (Kai, sonnet) | Claude API, Claude Code, GitHub REST API, libraries |
+| `mobile-pwa-expert` (Pip, sonnet) | Manifest, service worker, offline, iOS and Android |
+| `security-expert` (Rook, opus) | Threat model, secrets, auth, allow-list, security sign-off |
+| `agent-console-engineer` (Quinn, opus) | The Agent Console: chat, jobs, proposals, approve → commit |
+| `ui-designer-apple-liquid-glass` (Sable, sonnet) | Apple-inspired Liquid Glass visual design and tokens |
+| `ux-designer-apple-hig` (Wren, sonnet) | Flows and interaction following Apple's Human Interface Guidelines |
+| `qa-engineer` (Tess, sonnet) | Tests and the release test report |
+| `netlify-engineer` (Nico, sonnet) | `netlify.toml`, Functions config, Blobs, env vars, deploys |
+| `frontend-engineer` (Remy, sonnet) | Astro pages, components, Pagefind, client JS |
+| `accessibility-specialist` (Iris, sonnet) | WCAG 2.2 AA by design, audits, sign-off |
+| `content-strategist` (Margo, sonnet) | Content model, voice, growth metrics |
+| `content-editor` (Hazel, sonnet) | Writes the library in the owner's voice |
+| `performance-engineer` (Dash, sonnet) | Budgets and speed on real phones |
+| `technical-writer` (Penn, haiku) | Docs, owner guides, changelog |
+| `release-manager` (Otto, haiku) | Release checklist, sign-offs, rollback |
 
 ## How the team works
 

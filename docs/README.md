@@ -12,6 +12,7 @@ These docs are the shared context for the expert agents that will build the app.
 | 4 | [Agent Console: design, security, long jobs](04-agent-console.md) | Listing agents, chat, propose, approve, commit, redeploy; the threat model and controls; staying inside Netlify's time limits |
 | 5 | [Testing and accessibility](05-testing-and-accessibility.md) | Unit, function, end-to-end, PWA and offline tests; WCAG 2.2 AA requirements specific to this app |
 | 6 | [Expert roster](expert-roster.md) | The agent team: 18 roles, their jobs, and the 42 skills they share |
+| 7 | [Agent brains](agent-brains.md) | Each agent's model, first name, personality and knowledge folder |
 
 Each agent's own reference notes and worked examples live in [`knowledge/`](../knowledge/README.md).
 
