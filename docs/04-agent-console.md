@@ -1,6 +1,8 @@
 # 4. Agent Console: design, security, and long jobs
 
-The Agent Console is a page inside the deployed app (`/console/`) where the owner:
+> **v1 update (2026-11-29, Arlo):** the console is at `/agents/` (not `/console/`), sign-in is Supabase Auth with a `super_admin` role check (§4.4, ADR 0002), and background jobs (§4.3) are deferred (ADR 0003). Endpoint contracts: [`docs/design/api.md`](design/api.md). Where the rest of this doc says "admin session", read "valid Supabase bearer token with `app_metadata.role === "super_admin"`".
+
+The Agent Console is a page inside the deployed app (`/agents/`) where the owner:
 
 1. sees every agent defined in `.claude/agents/` with its **name, model and personality**;
 2. chats with any agent (the Claude API is called **only** from a Netlify Function, with the key in an environment variable);
