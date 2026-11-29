@@ -1,0 +1,10 @@
+---
+// Renders Penn's src/guide/guide.md. If that file is missing the build fails here: Penn writes it in parallel.
+import Base from "../layouts/Base.astro";
+import { Content } from "../guide/guide.md";
+---
+<Base title="Guide" description="Set up and deploy your own Solo Journal, step by step.">
+  <div class="container">
+    <div class="prose"><Content /></div>
+  </div>
+</Base>

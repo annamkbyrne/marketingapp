@@ -1,0 +1,42 @@
+---
+import Base from "../layouts/Base.astro";
+import ItemCard from "../components/ItemCard.astro";
+import { getAllItems } from "../lib/content";
+const items = await getAllItems();
+const latest = items.slice(0, 3);
+---
+<Base title="The Solo Journal">
+  <div class="container stack" style="--stack-gap: var(--space-8)">
+    <section class="stack" aria-labelledby="hero">
+      <h1 id="hero">The Solo Journal</h1>
+      <p class="hero-tagline">Resources and tools to help you create a profitable business</p>
+      <p class="muted">Articles, trainings and downloads you can use on your phone, even without signal.</p>
+      <p class="cluster">
+        <a class="btn btn--primary" href="/library/">Browse the library</a>
+        <a class="btn btn--secondary" href="/how-it-works/">How it works</a>
+      </p>
+    </section>
+
+    <section class="stack" aria-labelledby="new">
+      <h2 id="new">New this week</h2>
+      {latest.length === 0
+        ? <p class="muted">Nothing here yet. New items will show up as they're published.</p>
+        : <div class="stack">{latest.map((i) => <ItemCard item={i} />)}</div>}
+    </section>
+
+    <section class="stack" aria-labelledby="start">
+      <h2 id="start">Start here</h2>
+      <ul class="tiles">
+        <li class="card"><h3 class="card__title"><a class="card__link" href="/library/">Library</a></h3><p class="card__summary">Read, learn and download from the library</p></li>
+        <li class="card"><h3 class="card__title"><a class="card__link" href="/resources/">Resources</a></h3><p class="card__summary">Find the links and docs this app is built on</p></li>
+        <li class="card"><h3 class="card__title"><a class="card__link" href="/how-it-works/">How it works</a></h3><p class="card__summary">See how the app and its agents work</p></li>
+      </ul>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .hero-tagline { font-size: var(--text-title3); font-weight: var(--weight-semibold); }
+  .tiles { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+  .tiles .card { display: grid; gap: var(--space-1); }
+</style>

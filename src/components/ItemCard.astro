@@ -1,0 +1,14 @@
+---
+// A library card (Sable's .card--article markup). The whole card is one link via .card__link::after.
+import { itemUrl, metaLine, type Item } from "../lib/content";
+interface Props { item: Item; headingLevel?: "h2" | "h3" }
+const { item, headingLevel = "h3" } = Astro.props;
+const H = headingLevel;
+---
+<article class="card card--article" data-type={item.type} data-slug={item.id} data-file={item.type === "resource" ? item.data.file : undefined}>
+  <div class="card__body">
+    <p class="card__meta">{metaLine(item)}<span class="saved-badge" hidden> · Saved for offline</span></p>
+    <H class="card__title"><a class="card__link" href={itemUrl(item.id)}>{item.data.title}</a></H>
+    <p class="card__summary">{item.data.summary}</p>
+  </div>
+</article>

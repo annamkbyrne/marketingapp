@@ -11,7 +11,7 @@ access: public
 published: 2026-12-01
 file: /files/pricing-worksheet.pdf
 file_type: pdf
-file_size_kb: 1 # TODO(remy): real size
+file_size_kb: 25
 offline: true
 used_in: [price-your-first-offer, draft-your-first-offer]
 next_step: { label: "Read: Price your first offer", href: /library/price-your-first-offer/ }

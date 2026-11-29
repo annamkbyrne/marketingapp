@@ -1,0 +1,95 @@
+---
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import ItemCard from "../../components/ItemCard.astro";
+import { getAllItems, itemUrl, metaLine, TYPE_LABEL } from "../../lib/content";
+
+export async function getStaticPaths() {
+  const items = await getAllItems();
+  return items.map((item) => ({ params: { slug: item.id }, props: { item, items } }));
+}
+const { item, items } = Astro.props;
+const d = item.data;
+const { Content } = await render(item.entry);
+
+const byId = new Map(items.map((i: any) => [i.id, i]));
+const related = (d.related as string[]).map((id) => {
+  const r = byId.get(id);
+  if (!r) throw new Error(`${item.id}: related slug "${id}" does not exist in content/`);
+  return r;
+});
+const series = d.type === "training" ? items.filter((i: any) => i.type === "training" && i.data.series === d.series).sort((a: any, b: any) => a.data.lesson - b.data.lesson) : [];
+const pos = series.findIndex((i: any) => i.id === item.id);
+const prev = pos > 0 ? series[pos - 1] : null;
+const next = pos >= 0 && pos < series.length - 1 ? series[pos + 1] : null;
+const external = d.next_step.href.startsWith("https://");
+---
+<Base title={d.title} description={d.summary}>
+  <div class="container">
+    <p><a class="btn btn--secondary" href="/library/" data-back>Back</a></p>
+    <article class="stack" style="--stack-gap: var(--space-6)" data-pagefind-body data-pagefind-meta={`type:${d.type}`}>
+      <header class="stack" style="--stack-gap: var(--space-2)">
+        <p class="muted">{metaLine(item)}{d.type === "training" && series.length > 0 && ` · Lesson ${d.lesson} of ${series.length}`}</p>
+        <h1>{d.title}</h1>
+        <p><strong>You'll leave with:</strong> {d.outcome}</p>
+        {d.hero_image && <img src={d.hero_image} alt={d.hero_alt} width="640" height="360" fetchpriority="high" />}
+      </header>
+
+      {d.type === "resource" && (
+        <section class="panel stack" aria-labelledby="file-h" style="--stack-gap: var(--space-3)">
+          <h2 id="file-h">{d.file_type.toUpperCase()} download</h2>
+          <p class="muted">{d.file_type.toUpperCase()}, {d.file_size_kb} KB</p>
+          <p class="cluster">
+            <a class="btn btn--primary" href={d.file} download>Download<span class="sr-only"> {d.title}, {d.file_type.toUpperCase()}, {d.file_size_kb} KB</span></a>
+            {d.offline && <button class="btn btn--secondary" type="button" data-save-offline={d.file} hidden>Save for offline</button>}
+            {d.offline && <span class="muted" role="status" data-save-offline-status></span>}
+          </p>
+        </section>
+      )}
+
+      <div class="prose"><Content /></div>
+
+      {d.type === "training" && (
+        <section class="stack" aria-labelledby="steps-h">
+          <h2 id="steps-h">Do this now</h2>
+          <ol class="prose">{d.action_steps.map((s: string) => <li>{s}</li>)}</ol>
+        </section>
+      )}
+
+      <section class="stack" aria-labelledby="take-h">
+        <h2 id="take-h">Key takeaways</h2>
+        <ul class="prose">{d.takeaways.map((t: string) => <li>{t}</li>)}</ul>
+      </section>
+
+      {d.reflection_prompt && (
+        <aside class="panel stack" aria-labelledby="refl-h" data-pagefind-ignore>
+          <h2 id="refl-h">Reflect</h2>
+          <div class="field">
+            <label class="label" for="reflection">{d.reflection_prompt}</label>
+            <textarea class="textarea" id="reflection" rows="4" data-reflection={d.slug}></textarea>
+            <p class="field__hint" data-reflection-hint hidden>Your reflection is saved on this phone only.</p>
+          </div>
+        </aside>
+      )}
+
+      {d.type === "training" && (prev || next) && (
+        <nav aria-label="Lessons in this series" class="cluster" data-pagefind-ignore>
+          {prev && <a class="btn btn--secondary" href={itemUrl(prev.id)}>Previous: {prev.data.title}</a>}
+          {next && <a class="btn btn--secondary" href={itemUrl(next.id)}>Next: {next.data.title}</a>}
+        </nav>
+      )}
+
+      <p data-pagefind-ignore>
+        <a class="btn btn--primary" href={d.next_step.href} rel={external ? "noopener noreferrer" : undefined} target={external ? "_blank" : undefined}>{d.next_step.label}{external && <span class="sr-only"> (opens in a new tab)</span>}</a>
+      </p>
+
+      {related.length > 0 && (
+        <section class="stack" aria-labelledby="rel-h" data-pagefind-ignore>
+          <h2 id="rel-h">Related</h2>
+          <div class="stack">{related.map((r: any) => <ItemCard item={r} />)}</div>
+        </section>
+      )}
+    </article>
+  </div>
+  <script>import "../../scripts/item.js";</script>
+</Base>

@@ -65,8 +65,7 @@ If Chromium is missing for end-to-end tests, run `npx playwright install chromiu
 
 The full walkthrough, with screens and rollback, is in [`docs/guides/deploy-and-rollback.md`](docs/guides/deploy-and-rollback.md). The short version:
 
-1. **Fork the repo** on GitHub to your own account. Keep the name `marketingapp` or change it, but note the name for step 4.
-2. **Connect the repo.** In Netlify, select **Add new project** → **Import an existing project** → **GitHub**, then choose your fork.
+1. **Connect your existing repo** `annamkbyrne/marketingapp` in Netlify. Select **Add new project** → **Import an existing project** → **GitHub**, then choose `annamkbyrne/marketingapp`.
 3. **Check the build settings.** They come from `netlify.toml`:
 
    | Setting | Value |
@@ -89,11 +88,13 @@ Set these in **Netlify → Project configuration → Environment variables**. Us
 |---|---|---|
 | `ANTHROPIC_API_KEY` | Yes | Anthropic Console → API keys |
 | `GITHUB_TOKEN` | Yes | GitHub → Settings → Developer settings → Fine-grained tokens (see below) |
-| `GITHUB_REPO` | No | Your repo as `owner/name`. For a fork, use your fork. The default is `annamkbyrne/marketingapp`. |
+| `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
 | `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase → Project Settings → API keys: the **anon** (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. Claude tokens allowed per day (UTC). Default `2000000`. |
+
+If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
 
 **Do not set** these in Netlify: `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL`, `GITHUB_API_URL`. They are for tests only.
 

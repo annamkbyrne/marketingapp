@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to The Solo Journal are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Dates use `YYYY-MM-DD`.
+
+## [Unreleased]
+
+First build of The Solo Journal. No version has been released yet.
+
+### Added
+
+- Public site: Home, Library (blogs, articles, trainings and resources), How it works, Resources and Guide.
+- Library pages with search (Pagefind) and downloadable resource files.
+- Installable web app: add to the Home Screen on iPhone, or install on Android.
+- Offline reading for items the reader saves on the device, through a service worker.
+- Agent Console at `/agents/`, for the site owner only:
+  - Sign in with email and password, or with Google (Supabase Auth).
+  - List the agents in `.claude/agents/`, and chat with any of them.
+  - Review each proposed change as a diff, then Approve (commit to GitHub) or Send back.
+  - Approve commits to `main`, and Netlify deploys the commit.
+- Owner guide at `/guide/`, with the step-by-step setup, and detailed guides in `docs/guides/`.
+- Project README with the repo layout, local development, tests and deploy steps.
+- Decision records for the static front end with Netlify Functions (ADR 0001), Supabase Auth for the console (ADR 0002) and the v1 build decisions (ADR 0003).
+
+### Security
+
+- Console access needs the Supabase `super_admin` role in `app_metadata`. The role is checked on every request.
+- Agents can only propose changes to paths on the write allow-list. Approve checks every path again on the server.
+- Approve works on a stored proposal only. A proposal can be approved once.
+- The GitHub token reaches one repository only and has no Workflows permission.
+- Claude and GitHub keys live only in Netlify environment variables scoped to Functions.
+- Content Security Policy and security headers on every static page. Functions send their own no-store and security headers.

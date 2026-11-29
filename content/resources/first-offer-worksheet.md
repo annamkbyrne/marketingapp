@@ -11,7 +11,7 @@ access: public
 published: 2026-12-01
 file: /files/first-offer-worksheet.pdf
 file_type: pdf
-file_size_kb: 1 # TODO(remy): real size
+file_size_kb: 22
 offline: true
 used_in: [find-the-result-clients-pay-for, draft-your-first-offer]
 next_step: { label: "Start lesson 1: find the result", href: /library/find-the-result-clients-pay-for/ }

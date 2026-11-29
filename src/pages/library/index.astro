@@ -1,0 +1,50 @@
+---
+import Base from "../../layouts/Base.astro";
+import ItemCard from "../../components/ItemCard.astro";
+import { getAllItems, TYPE_LABEL } from "../../lib/content";
+const items = await getAllItems();
+const types = ["all", "blog", "article", "training", "resource"] as const;
+---
+<Base title="Library" description="Articles, trainings, blog posts and downloads.">
+  <div class="container stack" id="library" style="--stack-gap: var(--space-6)">
+    <h1>Library</h1>
+
+    <!-- Search and filters need JavaScript: they stay hidden until library.js turns them on. The full list below works without it. -->
+    <form class="stack" id="library-tools" role="search" hidden>
+      <div class="field">
+        <label class="label" for="library-q">Search the library</label>
+        <input class="input" id="library-q" name="q" type="search" autocomplete="off" />
+        <p class="field__hint" id="library-hint">Search index loads when you start typing.</p>
+      </div>
+      <fieldset class="chips">
+        <legend class="label">Type</legend>
+        {types.map((t, i) => (
+          <label class="chip">
+            <input type="radio" name="type" value={t} checked={i === 0} />
+            <span>{t === "all" ? "All" : TYPE_LABEL[t]}</span>
+          </label>
+        ))}
+      </fieldset>
+    </form>
+    <p id="live-status" class="muted" role="status" aria-live="polite"></p>
+
+    {items.length === 0
+      ? <p class="muted">No items yet. Check back soon.</p>
+      : <div class="stack" id="library-list">{items.map((i) => <ItemCard item={i} headingLevel="h2" />)}</div>}
+    <p id="library-empty" class="muted" hidden>Nothing matches. Clear the filters or try another word.</p>
+  </div>
+  <script>import "../../scripts/library.js";</script>
+</Base>
+
+<style>
+  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+  .chips .label { flex-basis: 100%; padding: 0; }
+  .chip { position: relative; display: inline-flex; }
+  .chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .chip span {
+    display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-4);
+    border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface);
+  }
+  .chip input:checked + span { background: var(--color-accent-tint); color: var(--color-accent); border-color: var(--color-accent); font-weight: var(--weight-semibold); }
+  .chip input:focus-visible + span { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+</style>

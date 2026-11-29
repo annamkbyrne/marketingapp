@@ -1,0 +1,114 @@
+---
+/**
+ * Base layout (Remy). STABLE CONTRACT: other pages (e.g. Quinn's src/pages/agents/index.astro) import this file.
+ *
+ *   import Base from "../../layouts/Base.astro";
+ *   <Base title="Agents" description="..." noindex>  ...page content...  </Base>
+ *
+ * Props:   title: string          page title; "The Solo Journal" is appended unless it is the home title
+ *          description?: string   meta description (default: the tagline)
+ *          noindex?: boolean      adds <meta name="robots" content="noindex"> and keeps the page out of Pagefind
+ * Slot:    default slot is rendered inside <main id="main" class="app-main" tabindex="-1">. The page supplies its own
+ *          <div class="container"> and exactly one <h1>.
+ * Named slot "head": extra tags for <head> (e.g. a page-specific stylesheet).
+ * The layout provides: skip link, sticky header (How it works, Guide), footer (all six links), the four-tab bar
+ * (Home, Library, Resources, Agents; the current tab gets aria-current="page"), an empty .toast-region, the PWA
+ * elements (#install-button, #ios-install-hint, #update-toast) and /scripts/pwa.js. No inline scripts.
+ * Styles: src/styles/tokens.css then components.css (Sable).
+ */
+import "../styles/tokens.css";
+import "../styles/components.css";
+
+interface Props { title: string; description?: string; noindex?: boolean }
+const TAGLINE = "Resources and tools to help you create a profitable business";
+const { title, description = TAGLINE, noindex = false } = Astro.props;
+const fullTitle = title === "The Solo Journal" ? title : `${title} · The Solo Journal`;
+const path = Astro.url.pathname;
+const is = (p: string) => (p === "/" ? path === "/" : path === p || path.startsWith(p));
+const cur = (p: string) => (is(p) ? "page" : undefined);
+const canonical = new URL(path, Astro.site ?? Astro.url).href;
+
+const tabs = [
+  { href: "/", label: "Home", d: "M12 3 2 11h3v9h5v-6h4v6h5v-9h3z" },
+  { href: "/library/", label: "Library", d: "M4 4h4v16H4zm6 0h4v16h-4zm6.3.6 3.8-1 3.7 15.6-3.8 1z" },
+  { href: "/resources/", label: "Resources", d: "M10.6 13.4a1 1 0 0 0 1.4 1.4l5-5a3 3 0 0 0-4.2-4.2l-1.4 1.4 1.4 1.4 1.4-1.4a1 1 0 0 1 1.4 1.4zm2.8-2.8a1 1 0 0 0-1.4-1.4l-5 5a3 3 0 0 0 4.2 4.2l1.4-1.4-1.4-1.4-1.4 1.4a1 1 0 0 1-1.4-1.4z" },
+  { href: "/agents/", label: "Agents", d: "M12 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z" },
+];
+const footerLinks = [
+  { href: "/", label: "Home" }, { href: "/library/", label: "Library" }, { href: "/how-it-works/", label: "How it works" },
+  { href: "/resources/", label: "Resources" }, { href: "/guide/", label: "Guide" }, { href: "/agents/", label: "Agents" },
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f5" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1113" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" />
+    <slot name="head" />
+    <script src="/scripts/pwa.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="site-header__brand" href="/">The Solo Journal</a>
+        <nav class="site-header__nav" aria-label="Secondary">
+          <ul>
+            <li><a href="/how-it-works/" aria-current={cur("/how-it-works/")}>How it works</a></li>
+            <li><a href="/guide/" aria-current={cur("/guide/")}>Guide</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="app-main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <nav class="site-footer__nav" aria-label="Footer">
+          <ul>
+            {footerLinks.map((l) => <li><a href={l.href} aria-current={cur(l.href)}>{l.label}</a></li>)}
+          </ul>
+        </nav>
+        <p><button id="install-button" class="btn btn--secondary" type="button" hidden>Install the app</button></p>
+        <p>Made with Claude agents. Open source. <a href="https://github.com/annamkbyrne/marketingapp" rel="noopener noreferrer">The code on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
+      </div>
+    </footer>
+
+    <div id="ios-install-hint" class="install-banner" role="region" aria-label="Install the app" hidden>
+      <p class="install-banner__text"><strong>Add The Solo Journal to your Home Screen</strong><br /><span class="muted">Tap Share, then Add to Home Screen.</span></p>
+      <div class="install-banner__actions"><button id="ios-install-dismiss" class="btn btn--secondary" type="button">Not now</button></div>
+    </div>
+
+    <div class="toast-region">
+      <div id="update-toast" class="toast toast--info" role="status" hidden>
+        <p class="toast__text">New version ready.</p>
+        <button id="update-reload" class="btn btn--primary toast__action" type="button">Refresh</button>
+      </div>
+    </div>
+
+    <nav class="tabbar" aria-label="Main">
+      <ul class="tabbar__list">
+        {tabs.map((t) => (
+          <li>
+            <a class="tabbar__link" href={t.href} aria-current={cur(t.href)}>
+              <svg class="tabbar__icon" aria-hidden="true" viewBox="0 0 24 24"><path d={t.d} /></svg>
+              <span class="tabbar__label">{t.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+---
+// Every link the project relies on. The official-doc groups are extracted at build time from the URLs cited in
+// knowledge/*/docs/*.md and docs/*.md, so the page never drifts from the notes. Project links are curated.
+import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import Base from "../layouts/Base.astro";
+
+const root = process.cwd();
+const files: string[] = [];
+for (const dir of readdirSync(join(root, "knowledge"), { withFileTypes: true })) {
+  const docs = join(root, "knowledge", dir.name, "docs");
+  if (dir.isDirectory() && existsSync(docs)) for (const f of readdirSync(docs)) if (f.endsWith(".md")) files.push(join(docs, f));
+}
+for (const f of readdirSync(join(root, "docs"))) if (f.endsWith(".md")) files.push(join(root, "docs", f));
+
+const urls = new Set<string>();
+for (const f of files) {
+  for (const m of readFileSync(f, "utf8").matchAll(/https?:\/\/[^\s)>"'`|<\]]+/g)) {
+    const clean = m[0].replace(/[.,;:]+$/, "").replace(/#.*$/, "");
+    try {
+      const u = new URL(clean);
+      if (u.hostname === "localhost" || u.hostname === "api.github.com" || u.hostname.includes("example")) continue;
+      urls.add(u.href);
+    } catch { /* not a URL */ }
+  }
+}
+const groupOf: [RegExp, string][] = [
+  [/docs\.netlify\.com/, "Netlify"], [/docs\.astro\.build|pagefind\.app/, "Astro and Pagefind"],
+  [/platform\.claude\.com|code\.claude\.com/, "Claude and Claude Code"], [/docs\.github\.com|github\.com|adr\.github\.io/, "GitHub"],
+  [/supabase\.com/, "Supabase"], [/developer\.mozilla\.org|web\.dev|webkit\.org|developers\.google\.com|openpwa\.net|docs\.pwabuilder\.com|pwa\.directory|capacitorjs\.com/, "Web platform and PWAs"],
+  [/developer\.apple\.com/, "Apple"], [/w3\.org|digital\.gov|nngroup\.com/, "Accessibility and usability"],
+  [/owasp\.org/, "Security"], [/playwright\.dev/, "Testing"],
+];
+const groups = new Map<string, string[]>();
+for (const u of [...urls].sort()) {
+  const host = new URL(u).hostname;
+  if (host === "github.com" && u.includes("annamkbyrne")) continue; // listed under "This project"
+  const g = groupOf.find(([re]) => re.test(host + new URL(u).pathname))?.[1] ?? "Other reading";
+  groups.set(g, [...(groups.get(g) ?? []), u]);
+}
+const order = [...groups.keys()].filter((g) => g !== "Other reading").sort();
+if (groups.has("Other reading")) order.push("Other reading");
+const label = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+const ext = { rel: "noopener noreferrer", target: "_blank" };
+---
+<Base title="Resources" description="Every link this project relies on, in one place.">
+  <div class="container stack" style="--stack-gap: var(--space-6)">
+    <h1>Resources</h1>
+    <p>Every link this project relies on, in one place.</p>
+
+    <section class="stack" aria-labelledby="g-project">
+      <h2 id="g-project">This project</h2>
+      <ul class="prose">
+        <li><a href="https://github.com/annamkbyrne/marketingapp" {...ext}>github.com/annamkbyrne/marketingapp<span class="sr-only"> (opens in a new tab)</span></a>. The code on GitHub. Read it, copy it, change it.</li>
+        <li><a href="https://mcp-api.netlify.app/" {...ext}>mcp-api.netlify.app<span class="sr-only"> (opens in a new tab)</span></a>. MCP API demo. A live example of the API this project draws on.</li>
+        <li><a href="/guide/">Guide</a>. Step-by-step setup and deploy.</li>
+      </ul>
+    </section>
+
+    <section class="stack" aria-labelledby="g-docs">
+      <h2 id="g-docs">Official documentation and references</h2>
+      <p class="muted">Collected from the sources cited in the project's notes ({urls.size} links).</p>
+      {order.map((g, i) => (
+        <section class="stack" aria-labelledby={`g-${i}`}>
+          <h3 id={`g-${i}`}>{g}</h3>
+          <ul class="prose link-list">
+            {groups.get(g)!.map((u) => <li><a href={u} {...ext}>{label(u)}<span class="sr-only"> (opens in a new tab)</span></a></li>)}
+          </ul>
+        </section>
+      ))}
+    </section>
+  </div>
+</Base>
+
+<style>
+  .link-list a { overflow-wrap: anywhere; }
+</style>
