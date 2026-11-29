@@ -1,0 +1,84 @@
+// _lib/blobs.ts: the ONLY importer of @netlify/blobs (owner: Quinn; contract with Nico in
+// docs/guides/local-development.md "Netlify Blobs shim contract").
+// - globalThis.__SOLO_BLOBS__ is a Map (local server, unit tests) → in-memory store keyed `${store}/${key}`.
+// - Otherwise getStore({ name, consistency: "strong" }) (strong: proposals, usage and locks must not lag).
+// Conditional writes (onlyIfNew / onlyIfMatch + etag) are supported by @netlify/blobs 11.1.12 (checked in
+// node_modules/@netlify/blobs/dist/main.d.ts) and are emulated here, so status changes can be compare-and-swap.
+import { getStore } from "@netlify/blobs";
+
+export type StoreName = "proposals" | "usage" | "locks";
+export type WriteConditions = { onlyIfNew?: boolean; onlyIfMatch?: string };
+export type WriteResult = { modified: boolean; etag?: string };
+
+/** The subset of the @netlify/blobs Store API the app uses, with the same return shapes. */
+export interface BlobStore {
+  get(key: string, opts: { type: "json" }): Promise<unknown | null>;
+  get(key: string, opts?: { type?: "text" }): Promise<string | null>;
+  getWithMetadata(key: string, opts: { type: "json" }): Promise<{ data: unknown; etag?: string; metadata: Record<string, unknown> } | null>;
+  set(key: string, data: string, opts?: WriteConditions & { metadata?: Record<string, unknown> }): Promise<WriteResult>;
+  setJSON(key: string, data: unknown, opts?: WriteConditions & { metadata?: Record<string, unknown> }): Promise<WriteResult>;
+  delete(key: string): Promise<void>;
+  list(opts?: { prefix?: string }): Promise<{ blobs: { key: string; etag: string }[]; directories: string[] }>;
+}
+
+type MemEntry = { data: string; metadata: Record<string, unknown>; etag: string };
+declare global {
+  // eslint-disable-next-line no-var
+  var __SOLO_BLOBS__: Map<string, MemEntry> | undefined;
+}
+
+let etagCounter = 0;
+
+function memoryStore(map: Map<string, MemEntry>, name: string): BlobStore {
+  const k = (key: string) => `${name}/${key}`;
+  const write = async (key: string, data: string, opts: WriteConditions & { metadata?: Record<string, unknown> } = {}): Promise<WriteResult> => {
+    const existing = map.get(k(key));
+    if (opts.onlyIfNew && existing) return { modified: false };
+    if (opts.onlyIfMatch !== undefined && existing?.etag !== opts.onlyIfMatch) return { modified: false };
+    const etag = `"m${++etagCounter}"`;
+    map.set(k(key), { data, metadata: opts.metadata ?? {}, etag });
+    return { modified: true, etag };
+  };
+  return {
+    async get(key: string, opts?: { type?: "json" | "text" }) {
+      const e = map.get(k(key));
+      if (!e) return null;
+      return opts?.type === "json" ? JSON.parse(e.data) : e.data;
+    },
+    async getWithMetadata(key: string) {
+      const e = map.get(k(key));
+      return e ? { data: JSON.parse(e.data), etag: e.etag, metadata: e.metadata } : null;
+    },
+    set: write,
+    setJSON: (key, data, opts) => write(key, JSON.stringify(data), opts),
+    async delete(key) {
+      map.delete(k(key));
+    },
+    async list(opts) {
+      const prefix = `${name}/${opts?.prefix ?? ""}`;
+      const blobs = [...map.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, e]) => ({ key: key.slice(name.length + 1), etag: e.etag }));
+      return { blobs, directories: [] };
+    },
+  } as BlobStore;
+}
+
+export function store(name: StoreName): BlobStore {
+  const map = globalThis.__SOLO_BLOBS__;
+  if (map instanceof Map) return memoryStore(map, name);
+  return getStore({ name, consistency: "strong" }) as unknown as BlobStore;
+}
+
+// ---------------------------------------------------------------- small helpers used by the functions
+
+export async function getJSON<T>(name: StoreName, key: string): Promise<{ value: T; etag?: string } | null> {
+  const r = await store(name).getWithMetadata(key, { type: "json" });
+  return r ? { value: r.data as T, etag: r.etag } : null;
+}
+
+export async function setJSON(name: StoreName, key: string, value: unknown, cond: WriteConditions = {}): Promise<WriteResult> {
+  return store(name).setJSON(key, value, cond);
+}
+
+export async function deleteKey(name: StoreName, key: string): Promise<void> {
+  await store(name).delete(key);
+}
