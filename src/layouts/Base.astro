@@ -86,12 +86,11 @@ const footerLinks = [
       </div>
     </footer>
 
-    <div id="ios-install-hint" class="install-banner" role="region" aria-label="Install the app" hidden>
-      <p class="install-banner__text"><strong>Add The Solo Journal to your Home Screen</strong><br /><span class="muted">Tap Share, then Add to Home Screen.</span></p>
-      <div class="install-banner__actions"><button id="ios-install-dismiss" class="btn btn--secondary" type="button">Not now</button></div>
-    </div>
-
     <div class="toast-region">
+      <div id="ios-install-hint" class="install-banner" role="region" aria-label="Install the app" hidden>
+        <p class="install-banner__text"><strong>Add The Solo Journal to your Home Screen</strong><br /><span class="muted">Tap Share, then Add to Home Screen.</span></p>
+        <div class="install-banner__actions"><button id="ios-install-dismiss" class="btn btn--secondary" type="button">Not now</button></div>
+      </div>
       <div id="update-toast" class="toast toast--info" role="status" hidden>
         <p class="toast__text">New version ready.</p>
         <button id="update-reload" class="btn btn--primary toast__action" type="button">Refresh</button>
@@ -112,3 +111,8 @@ const footerLinks = [
     </nav>
   </body>
 </html>
+
+<style>
+  /* The hint lives in the fixed toast region (above the tab bar). The region ignores pointer events, so turn them back on. */
+  .toast-region .install-banner { pointer-events: auto; width: 100%; max-width: 28rem; }
+</style>

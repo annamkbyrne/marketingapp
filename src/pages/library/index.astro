@@ -20,7 +20,7 @@ const types = ["all", "blog", "article", "training", "resource"] as const;
         <legend class="label">Type</legend>
         {types.map((t, i) => (
           <label class="chip">
-            <input type="radio" name="type" value={t} checked={i === 0} />
+            <input class="visually-hidden" type="radio" name="type" value={t} checked={i === 0} />
             <span>{t === "all" ? "All" : TYPE_LABEL[t]}</span>
           </label>
         ))}
@@ -37,14 +37,7 @@ const types = ["all", "blog", "article", "training", "resource"] as const;
 </Base>
 
 <style>
+  /* Layout of the fieldset only; the chip look (and its forced-colors cue) is the shared .chip in components.css. */
   .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
   .chips .label { flex-basis: 100%; padding: 0; }
-  .chip { position: relative; display: inline-flex; }
-  .chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-  .chip span {
-    display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-4);
-    border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); background: var(--color-surface);
-  }
-  .chip input:checked + span { background: var(--color-accent-tint); color: var(--color-accent); border-color: var(--color-accent); font-weight: var(--weight-semibold); }
-  .chip input:focus-visible + span { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
 </style>

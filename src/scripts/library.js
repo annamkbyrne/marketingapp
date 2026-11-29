@@ -28,8 +28,9 @@ if (tools && list) {
   tools.addEventListener("submit", (e) => e.preventDefault());
   tools.addEventListener("change", (e) => { if (e.target.name === "type") { type = e.target.value; render(); } });
 
-  const load = async () => {
-    if (pagefind) return pagefind;
+  let loading = null;
+  const load = () => (loading ||= start());
+  const start = async () => {
     hint.textContent = "Getting search ready...";
     try {
       pagefind = await import(/* @vite-ignore */ "/pagefind/pagefind.js");
@@ -38,10 +39,12 @@ if (tools && list) {
     } catch {
       hint.textContent = "Search isn't working right now. Try again, or browse the list below.";
       pagefind = null;
+      loading = null; // allow a retry
     }
     return pagefind;
   };
-  q.addEventListener("focus", load, { once: true });
+  // Warm up the index on the first touch or focus, so the first search isn't slow on a poor connection.
+  for (const ev of ["pointerdown", "touchstart", "focus"]) q.addEventListener(ev, load, { once: true, passive: true });
   q.addEventListener("input", () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {

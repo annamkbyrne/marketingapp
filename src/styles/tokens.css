@@ -74,9 +74,10 @@
 
   /* ---- Layout chrome ---- */
   --header-h: 56px;
-  --tabbar-h: 60px;
+  --tabbar-h: 60px;               /* content box: links + 4 px padding each side */
+  --tabbar-total: calc(var(--tabbar-h) + 2px);   /* rendered height: plus the 1 px glass border top and bottom (measured 62) */
   --tabbar-offset: max(12px, env(safe-area-inset-bottom));
-  --tabbar-clearance: calc(var(--tabbar-h) + var(--tabbar-offset) + var(--space-4)); /* space the bar covers */
+  --tabbar-clearance: calc(var(--tabbar-total) + var(--tabbar-offset) + var(--space-4)); /* space the bar covers */
   --measure: 42rem;               /* reading width */
   --measure-wide: 64rem;
 

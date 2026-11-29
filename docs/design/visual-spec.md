@@ -43,6 +43,8 @@ Import `tokens.css` then `components.css`. Page shell: `a.skip-link`, `header.si
 ```
 Header and footer are solid on purpose (calm chrome, saves a glass layer). Current page link gets `aria-current="page"`.
 
+Wave 3 accessibility fixes: the footer inner has bottom padding of `--tabbar-clearance + --space-4` so the last line (GitHub link, install button) scrolls clear of the fixed tab bar. The tab bar is shown at every width, so this is not conditional. The header and its nav wrap at 200% text (no horizontal scroll at 320 px). Under `@media (max-height: 40rem)` (short viewport, landscape phone, large text or zoom) the header becomes `position: static` and `scroll-padding-top` drops to 16 px, so a tall wrapped header can never cover a focused element. Chosen over raising `scroll-padding-top` because the padding would need to be as tall as the wrapped header, which would eat most of a short screen. Tokens: `--tabbar-h` 60 px is the content box; `--tabbar-total` (62 px, with the 1 px borders) is used for the clearance and the toast offset.
+
 ### Glass tab bar (4 tabs: Home, Library, Resources, Agents)
 ```html
 <nav class="tabbar" aria-label="Main"><ul class="tabbar__list">
@@ -173,6 +175,16 @@ Use the real minus U+2212. Monospace 13 px, horizontal scroll for long lines (ke
 <div class="empty-state"><svg class="icon" aria-hidden="true" ...></svg><h1>You're offline</h1><p class="muted">This page isn't saved yet.</p><a class="btn btn--primary" href="/">Back to Home</a></div>
 ```
 On iOS (no install prompt) the install banner holds the Share, Add to Home Screen instructions as text (Pip and Wren own the logic).
+
+### Filter chips (single choice) and link lists
+```html
+<fieldset class="chips"><legend class="label">Type</legend>
+  <label class="chip"><input type="radio" name="type" value="all" class="visually-hidden" checked><span>All</span></label>
+  <label class="chip"><input type="radio" name="type" value="blog" class="visually-hidden"><span>Blog</span></label>
+</fieldset>
+<ul class="link-list"><li><a href="https://example.com/a-very-long-url">Link text</a></li></ul>
+```
+Structure is `label.chip > input[type=radio].visually-hidden + span`; the input must come first (the CSS uses `input:checked + span`). The page lays out the group (`.chips` is page-scoped: flex, wrap, `gap: var(--space-2)`). Checked state = tint, accent border, semibold and a leading check mark (so it is not colour alone). In forced-colors mode the checked chip gets a 2 px `Highlight` outline, and focus a 3 px one. `.visually-hidden` is an alias of `.sr-only` (the input stays focusable and in the accessibility tree). `.link-list a` is an inline-flex 44 px target with `overflow-wrap: anywhere`.
 
 ### Reading content
 Wrap article and lesson body in `<div class="prose">` inside `.container`. Solid surface, 65ch measure, underlined links, never glass. Text over a hero image needs a solid or at least 35% dark overlay and `hero_alt`.
