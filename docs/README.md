@@ -13,6 +13,8 @@ These docs are the shared context for the expert agents that will build the app.
 | 5 | [Testing and accessibility](05-testing-and-accessibility.md) | Unit, function, end-to-end, PWA and offline tests; WCAG 2.2 AA requirements specific to this app |
 | 6 | [Expert roster](expert-roster.md) | The agent team: 18 roles, their jobs, and the 42 skills they share |
 
+Each agent's own reference notes and worked examples live in [`knowledge/`](../knowledge/README.md).
+
 ## Decisions at a glance
 
 - **No paid API for content.** Content is Markdown files in this repository, turned into static pages and a static JSON index at build time. Search uses [Pagefind](https://pagefind.app/) (open source, runs in the browser). [Decap CMS](https://decapcms.org/) (open source) is an optional editing UI for later. The only paid API is the Claude API, used only by the Agent Console.

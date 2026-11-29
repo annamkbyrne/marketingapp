@@ -1,0 +1,7 @@
+{
+  "profile": "Pixel 7 emulation, 4x CPU slowdown, 1.6 Mbps down / 750 Kbps up, 150 ms RTT (Lighthouse-style slow 4G)",
+  "lcp_ms": 2500,
+  "cls": 0.1,
+  "js_kb_reading_pages": 50,
+  "hero_image_kb": 150
+}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Price your first offer · The Solo Journal</title>
+  <link rel="manifest" href="../../mobile-pwa-expert/examples/pwa-demo/manifest.webmanifest">
+  <link rel="stylesheet" href="../../ui-designer-apple-liquid-glass/examples/tokens.css">
+  <style>
+    body { margin: 0; font: var(--text-body)/1.6 var(--font-body); background: var(--color-bg); color: var(--color-text); }
+    header, main, footer { max-width: 42rem; margin: 0 auto; padding: 0 var(--space-4); }
+    .skip { position: absolute; left: -999px; } .skip:focus { left: var(--space-4); top: var(--space-2); }
+    img { max-width: 100%; height: auto; border-radius: var(--radius-card); }
+    .meta { color: var(--color-text-muted); }
+    .outcome { font-size: 1.1875rem; }
+    .next-step a { display: inline-flex; align-items: center; min-height: var(--target-min); padding: 0 var(--space-4);
+                   border-radius: var(--radius-pill); background: var(--color-accent); color: #fff; text-decoration: none; font-weight: 600; }
+    @media (prefers-color-scheme: dark) { .next-step a { color: #0f1113; } }
+    a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><p><a href="/">The Solo Journal</a></p></header>
+  <main id="main">
+    <article>
+      <h1>Price your first offer</h1>
+      <p class="meta">Article · 7 min · Start</p>
+      <p class="outcome"><strong>You'll leave with</strong> a price and a one-line reason you can say out loud.</p>
+      <img src="../../mobile-pwa-expert/examples/pwa-demo/icons/icon-512.png" width="512" height="512"
+           alt="The Solo Journal monogram on a navy background" fetchpriority="high">
+      <h2>Start with the result</h2>
+      <p>Your client isn't buying three calls. They're buying what's different after the calls.</p>
+      <h2>Key takeaways</h2>
+      <ul>
+        <li>Price the result, not the hours.</li>
+        <li>Put a bigger offer next to it.</li>
+        <li>Write your reason before your number.</li>
+      </ul>
+      <aside aria-labelledby="reflect"><h2 id="reflect">Reflect</h2><p>What price would you charge if you were sure they'd say yes?</p></aside>
+      <p class="next-step"><a href="/book">Book a pricing review</a></p>
+    </article>
+  </main>
+  <footer><p><a href="/help/">Help</a></p></footer>
+</body>
+</html>

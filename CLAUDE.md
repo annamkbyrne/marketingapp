@@ -13,6 +13,12 @@ A mobile-first, installable web app (PWA) on Netlify. A solo business owner's cl
 
 ## The team
 
+Every agent also has its own knowledge folder, `knowledge/<agent-name>/`. It holds two subfolders:
+- `docs/`: reference notes taken from the official documentation, each with its source link.
+- `examples/`: small worked examples of what good looks like. The code examples are runnable tests.
+
+Each agent's "Before you answer" section tells it to read its whole folder first and to prefer it over memory. Run all the examples with `cd knowledge && npm install && npm test`. The index is `knowledge/README.md`.
+
 Eighteen project subagents live in `.claude/agents/`, and 42 project skills live in `.claude/skills/<skill-name>/SKILL.md`. Each agent lists its skills in its `skills:` field. Claude Code loads those skills into the agent when it starts, so the skills are the shared standards the agents follow. The skills are set `user-invocable: false`, so they stay out of the `/` menu.
 
 | Agent | Role |

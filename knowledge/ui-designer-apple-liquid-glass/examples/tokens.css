@@ -1,0 +1,54 @@
+/* Worked example: src/styles/tokens.css — semantic tokens, light + dark, glass materials with fallbacks.
+   Contrast (WCAG AA, checked by glass.spec.mjs with axe):
+   text on bg ≥ 4.5:1 in both themes; accent on bg ≥ 4.5:1; glass text sits on a tint dense enough for 4.5:1. */
+:root {
+  color-scheme: light dark;
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-text: #141414;
+  --color-text-muted: #4a4a4a;
+  --color-accent: #1f3a5f;
+  --color-danger: #a1261b;
+  --color-focus: #0a5bd3;
+
+  --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --text-body: 1.0625rem;      /* 17 px — HIG default body size */
+  --text-min: 0.6875rem;       /* 11 px — HIG minimum */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-6: 24px;
+  --radius-pill: 999px; --radius-card: 16px;
+  --target-min: 44px;          /* HIG default control size */
+
+  /* Liquid Glass–inspired material for the controls layer only (HIG: not in the content layer). */
+  --material-regular-bg: rgb(255 255 255 / 0.78);
+  --material-border: rgb(255 255 255 / 0.6);
+  --material-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+  --material-blur: 20px;
+
+  --motion-fast: 160ms; --motion-ease-out: cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f1113; --color-surface: #1a1d21; --color-text: #f2f2f2; --color-text-muted: #c4c4c4;
+    --color-accent: #9cc3ff; --color-danger: #ff8a80; --color-focus: #8ab4ff;
+    --material-regular-bg: rgb(26 29 33 / 0.8); --material-border: rgb(255 255 255 / 0.12);
+  }
+}
+
+.glass {
+  background: var(--material-regular-bg);
+  border: 1px solid var(--material-border);
+  box-shadow: var(--material-shadow);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass {
+    -webkit-backdrop-filter: blur(var(--material-blur)) saturate(160%);
+    backdrop-filter: blur(var(--material-blur)) saturate(160%);
+  }
+}
+/* HIG: respond to Reduce Transparency / Increase Contrast → solid surface. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass { background: var(--color-surface); -webkit-backdrop-filter: none; backdrop-filter: none; border-color: var(--color-text); }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}

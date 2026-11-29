@@ -1,0 +1,42 @@
+# Worked example: netlify.toml for The Solo Journal (static site + Functions + one edge function).
+# No secrets here: variables in netlify.toml are NOT available to functions, and this file is public.
+
+[build]
+  command = "npm run build"        # astro build && pagefind --site dist
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = [".claude/agents/**"]   # agents-list reads agent files at runtime
+
+[[edge_functions]]
+  path = "/library/*"
+  function = "member-gate"
+
+[[edge_functions]]
+  path = "/downloads/*"
+  function = "member-gate"
+
+[[edge_functions]]
+  path = "/files/*"
+  function = "member-gate"
+
+# Custom headers apply to static files only. Functions set their own headers.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

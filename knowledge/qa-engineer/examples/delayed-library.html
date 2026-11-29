@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Library</title></head>
+<body><main><h1>Library</h1><p id="state" role="status">Loading…</p><ul id="items"></ul></main>
+<script type="module">
+  // Loads the content index like the real app (fetch, then render). Tests mock this response.
+  const res = await fetch("content/index.json");
+  const items = res.ok ? await res.json() : [];
+  document.querySelector("#items").append(...items.map((i) => Object.assign(document.createElement("li"), { textContent: i.title })));
+  document.querySelector("#state").textContent = items.length ? `${items.length} items` : "Nothing here yet. New posts appear every week.";
+</script></body></html>

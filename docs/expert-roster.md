@@ -342,6 +342,7 @@ The roster is built as Claude Code project subagents and skills:
 - Each agent is in `.claude/agents/<agent-id>.md`. Its `skills:` field lists the skills below, which Claude Code loads into the agent when it starts. `personality` is our own frontmatter field, read by the Agent Console; Claude Code ignores it.
 - Each skill is in `.claude/skills/<skill-name>/SKILL.md`, with `user-invocable: false` and its roster id and users in `metadata`.
 - Only the orchestrator has the `Agent` tool, so all hand-offs go through it (see `CLAUDE.md`).
+- Each agent has a knowledge folder, `knowledge/<agent-id>/`, with `docs/` (notes from the official docs, with sources) and `examples/` (worked examples; the code ones are tests). The agent's "Before you answer" section makes it read that folder first. `knowledge/meta-agent/examples/validate-team.test.mts` checks that the team stays in spec.
 
 | Skill id | File |
 |---|---|
@@ -392,3 +393,4 @@ The roster is built as Claude Code project subagents and skills:
 
 - 2026-11-29: First version (18 agents, 42 skills).
 - 2026-11-29: Built all agents in `.claude/agents/` and all skills in `.claude/skills/`; the orchestrator's tool is `Agent` (formerly named Task).
+- 2026-11-29: Added `knowledge/<agent>/docs` and `examples` for all 18 agents, a "Before you answer" section in every agent file, and a runnable example suite (`cd knowledge && npm test`).
