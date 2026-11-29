@@ -1,4 +1,4 @@
-# The Solo Journal: static Astro site + Netlify Functions + one edge function (member-gate).
+# The Solo Journal: static Astro site + Netlify Functions. No edge functions (the library is public in v1).
 # This file is public. NO secrets and no [build.environment] / [context.*.environment] blocks:
 # variables here do not reach functions. Set env vars in the Netlify UI with Functions scope.
 # Owner: netlify-engineer. CSP and header changes need security-expert sign-off.
@@ -24,9 +24,6 @@
 
 # Routes: every function declares its own `config.path` (e.g. "/api/auth/login"), so no
 # [[redirects]] to /.netlify/functions/:splat are needed.
-# The member-gate edge function declares `config.path` in netlify/edge-functions/member-gate.ts
-# (["/library/*", "/downloads/*", "/files/*"]), so it is not repeated here (it would run twice).
-
 # Custom headers apply to static files only. Functions and edge functions set their own headers
 # (cache-control: no-store, nosniff).
 [[headers]]

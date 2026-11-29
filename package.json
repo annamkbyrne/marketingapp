@@ -12,7 +12,10 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "dev:local": "node scripts/dev-local.mjs",
+    "mocks": "node scripts/mock-services.mjs",
+    "serve:local": "node scripts/local-server.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",
@@ -28,7 +31,9 @@
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.7",
+    "esbuild": "0.28.1",
     "pagefind": "1.6.0",
+    "smol-toml": "1.9.1",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }

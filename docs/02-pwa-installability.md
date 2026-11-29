@@ -27,12 +27,12 @@ Chrome's install criteria (web.dev) before it fires `beforeinstallprompt` and sh
   "id": "/",
   "name": "The Solo Journal",
   "short_name": "Solo Journal",
-  "description": "Your library of articles, trainings and resources.",
+  "description": "Resources and tools to help you create a profitable business",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#1f3a5f",
+  "background_color": "#f7f7f5",
+  "theme_color": "#f7f7f5",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
@@ -40,23 +40,21 @@ Chrome's install criteria (web.dev) before it fires `beforeinstallprompt` and sh
   ],
   "screenshots": [
     { "src": "/screens/home-narrow.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Home: continue where you left off" }
-  ],
-  "shortcuts": [
-    { "name": "Downloads", "url": "/downloads/" },
-    { "name": "Search", "url": "/search/" }
   ]
 }
 ```
 
+- No `shortcuts`: search lives inside `/library/` and there is no Downloads page, so there is nothing valid to point at yet. `screenshots` is not in the shipped manifest until real ones exist (the example above shows the shape).
 - `description` and `screenshots` are shown in the install prompt **on Android only** (MDN). Worth adding: they explain why to install.
 - `id` gives the app a stable identity (iOS supports Manifest ID since 16.4, per WebKit).
-- The Agent Console is **not** a separate PWA. It lives at `/console/` inside the same scope but is only reachable after its own login (doc 4).
+- The Agent Console is **not** a separate PWA. It lives at `/agents/` inside the same scope but is only reachable after its own login (doc 4).
 
 ### iOS extras in `<head>`
 
 ```html
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
-<meta name="theme-color" content="#1f3a5f">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1113">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ```
 
@@ -89,7 +87,7 @@ Our caching plan:
 | Content pages and `/content/index.json` | Stale-while-revalidate | Fast, and refreshed in the background |
 | Images | Cache-first with a size cap | Saves data on phones |
 | Downloadable files | Network only, **unless** the client taps "Save for offline", then put in a `downloads` cache | Don't fill the phone with files nobody asked for |
-| `/api/*` (functions), `/console/*` | **Network only, never cache** | Agent chat, proposals and auth must never be served stale or stored on the device |
+| `/api/*` (functions), `/agents/*`, any request with an `Authorization` header, cross-origin requests (Supabase) | **Network only, never cache** | Agent chat, proposals and auth must never be served stale or stored on the device |
 | Navigation when offline and not cached | Fallback to `/offline/` | Friendly message instead of the browser error |
 
 Update flow: when a new worker is waiting, show "A new version is ready. Refresh" and call `skipWaiting()` only when the user taps it. This avoids switching code under a page mid-read. Every approved agent change redeploys the site, so this flow will be used often.

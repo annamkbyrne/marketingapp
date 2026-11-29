@@ -63,7 +63,8 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never touch cross-origin (Supabase auth, etc.)
-  if (isExcluded(url)) return;                      // network only, never cached
+  if (req.headers.has("authorization")) return;     // any authenticated request: network only, never cached
+  if (isExcluded(url)) return;                      // /api, /agents, /console, /login: network only, never cached
 
   if (url.pathname.startsWith("/files/")) {
     // Network-only unless saved via "save-for-offline".
