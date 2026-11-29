@@ -38,6 +38,7 @@ Everything a client reads is static. Functions exist only where a secret or a wr
 | Env vars for functions | Read with `process.env.NAME` (functions) or `Netlify.env.get` (edge functions); set the **Functions** scope; only UI/CLI/API variables (not `netlify.toml`) reach functions | Env vars overview, Functions env vars |
 | Code-based rate limits | `config.rateLimit = { windowLimit, windowSize (s), aggregateBy: ["ip","domain"] }`, returns **429** or rewrites; Free/Personal: **2 rules per project**, Pro: 5 | Rate limiting |
 | Site password protection | Pro plans (whole site, single shared password) | Password Protection |
+| Custom headers (`netlify.toml` / `_headers`) | Static files only, not function or edge-function responses | Headers |
 | Build hooks | POST to a unique URL triggers a build; `trigger_branch`, `trigger_title` | Build hooks |
 
 ## Repository layout
@@ -111,11 +112,9 @@ Everything a client reads is static. Functions exist only where a secret or a wr
   for = "/sw.js"
   [headers.values]
     Cache-Control = "no-cache"
-[[headers]]
-  for = "/api/*"
-  [headers.values]
-    Cache-Control = "no-store"
 ```
+
+> **Correction (2026-11-29):** Netlify's custom headers "apply only to files Netlify serves from our own backing store", so a `[[headers]]` rule for `/api/*` would not reach function responses. Every function sets its own `cache-control: no-store` and security headers instead (see `knowledge/netlify-engineer/docs/netlify-headers-edge-functions-deploys.md`).
 
 `connect-src 'self'` works because the browser only talks to our own functions; it never calls Claude or GitHub directly.
 
