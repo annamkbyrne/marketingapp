@@ -1,0 +1,288 @@
+// Agent Console end to end, against the local stack: real functions + mock Claude, GitHub and Supabase.
+// No real API is ever called. State is shared (one mock GitHub), so the config runs one worker and each test resets it.
+import { test, expect } from "@playwright/test";
+import {
+  MEMBER, OWNER, PROPOSED_FILE, SITE, MOCK,
+  accessTokenFor, agentCard, bearer, githubCommits, openChatWith, openConsole, proposeInChat, resetMock,
+  sameOrigin, sendChat, signIn, signInAsOwner, touchedPaths,
+} from "./helpers";
+
+test.beforeEach(async ({ request }) => {
+  await resetMock(request);
+});
+
+test.describe("signed out and wrong people", () => {
+  test("signed out shows the sign-in panel and nothing from the console", async ({ page }) => {
+    await openConsole(page);
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+    await expect(page.getByLabel("Email")).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    await expect(page.locator("#agents-list > li")).toHaveCount(0);
+  });
+
+  test("a wrong password shows an error and stays on the sign-in panel", async ({ page }) => {
+    await signIn(page, { email: OWNER.email, password: "not-the-password" });
+    await expect(page.locator("#signin-error")).toContainText("don't match");
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+    await expect(page.locator("#agents-list > li")).toHaveCount(0);
+  });
+
+  test("an empty form is refused with field errors", async ({ page }) => {
+    await openConsole(page);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.locator("#signin-email-error")).toContainText("Enter your email");
+  });
+
+  test("a signed-in member sees not-authorized and no agent data", async ({ page }) => {
+    await signIn(page, MEMBER);
+    await expect(page.getByRole("heading", { level: 1, name: "This account can't use Agents" })).toBeVisible();
+    await expect(page.locator("#notauth-body")).toContainText(MEMBER.email);
+    await expect(page.locator("#agents-list > li")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Chat with/ })).toHaveCount(0);
+    // Sign out returns to the sign-in panel.
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+  });
+
+  test("the Google button starts Google OAuth with redirectTo /agents/ (navigation intercepted, not followed)", async ({ page }) => {
+    const seen: URL[] = [];
+    await page.route("**/auth/v1/authorize**", async (route) => {
+      seen.push(new URL(route.request().url()));
+      // 204 = "no content": the browser stays on the page, so Google is never visited.
+      await route.fulfill({ status: 204 });
+    });
+    await openConsole(page);
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect.poll(() => seen.length).toBe(1);
+    expect(seen[0].searchParams.get("provider")).toBe("google");
+    expect(seen[0].searchParams.get("redirect_to")).toBe(`${SITE}/agents/`);
+    expect(seen[0].origin).toBe(SITE); // went to our own (mock) Supabase path, not to google.com
+    expect(page.url()).toBe(`${SITE}/agents/`);
+  });
+});
+
+test.describe("owner", () => {
+  test("the owner sees all 18 agents with name, model and personality", async ({ page }) => {
+    await signInAsOwner(page);
+    const cards = page.locator("#agents-list article");
+    await expect(cards).toHaveCount(18);
+    await expect(page.getByText("Signed in as owner@example.com")).toBeVisible();
+    for (let i = 0; i < 18; i++) {
+      const card = cards.nth(i);
+      await expect(card.getByRole("heading", { level: 2 }), `card ${i} name`).not.toBeEmpty();
+      await expect(card.locator(".badge"), `card ${i} model`).toHaveText(/^Model: (opus|sonnet|haiku)/);
+      await expect(card.locator(".agent-card__personality"), `card ${i} personality`).not.toBeEmpty();
+      await expect(card.getByRole("button", { name: /^Chat with / })).toBeVisible();
+    }
+    await expect(agentCard(page, "qa-engineer").getByRole("heading", { level: 2 })).toHaveText("Tess");
+    await expect(agentCard(page, "orchestrator").locator(".badge")).toHaveText("Model: opus");
+  });
+
+  test("chatting streams a reply into one message, and the stack answered (not a canned page)", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    // Record every distinct text the reply bubble shows: more than one value proves it streamed in pieces.
+    await page.evaluate(() => {
+      (window as any).__seen = [];
+      new MutationObserver(() => {
+        const el = document.querySelector(".bubble--agent .bubble__text");
+        const t = el?.textContent ?? "";
+        const seen = (window as any).__seen as string[];
+        if (t && seen.at(-1) !== t) seen.push(t);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await sendChat(page, "hello there");
+    const reply = page.locator(".bubble--agent .bubble__text");
+    await expect(reply).toContainText('you said "hello there"');
+    await expect(reply).toContainText("Mock reply from");
+    await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible(); // Stop turned back into Send
+    const seen: string[] = await page.evaluate(() => (window as any).__seen);
+    expect(seen.length, `distinct partial texts: ${JSON.stringify(seen)}`).toBeGreaterThan(2);
+    expect(seen.at(-1)!.startsWith(seen[0])).toBe(true);
+    await expect(page.locator(".bubble--user")).toContainText("hello there");
+  });
+
+  test("asking to propose gives a proposal card with a Review button", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    const card = page.locator("article.console-proposal").last();
+    await expect(card.getByRole("button", { name: "Review changes" })).toBeVisible();
+    await expect(card.getByRole("button", { name: /approve/i })).toHaveCount(0); // no Approve on the card
+  });
+
+  test("the diff shows added and removed lines with text markers, never colour alone", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Review 1 change" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: PROPOSED_FILE })).toBeVisible();
+    const added = page.locator(".diff__row--add");
+    await expect(added.first()).toBeVisible();
+    await expect(added.first().locator(".diff__sign")).toHaveText("+");
+    await expect(added.first().locator(".sr-only")).toHaveText("Added:");
+    const removed = page.locator(".diff__row--del");
+    await expect(removed.first(), "the proposal replaces a line, so a removed line exists").toBeVisible();
+    await expect(removed.first().locator(".diff__sign")).toHaveText("−");
+    await expect(removed.first().locator(".sr-only")).toHaveText("Removed:");
+    await expect(page.getByRole("list", { name: "1 file" })).toContainText(PROPOSED_FILE);
+  });
+
+  test("the confirm dialog does not focus Approve; Cancel closes it and nothing is committed", async ({ page, request }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Approve..." }).click();
+    const dialog = page.getByRole("dialog", { name: "Approve and publish?" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(PROPOSED_FILE);
+    await expect(dialog.getByRole("button", { name: /^Approve and commit/ })).not.toBeFocused();
+    await expect(dialog.getByRole("heading", { name: "Approve and publish?" })).toBeFocused();
+    // Enter on the dialog must not approve.
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Approve..." })).toBeFocused(); // focus returns to the trigger
+    expect(await githubCommits(request)).toHaveLength(0);
+    // Escape also closes.
+    await page.getByRole("button", { name: "Approve..." }).click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(await githubCommits(request)).toHaveLength(0);
+  });
+
+  test("Approve and commit makes exactly one commit; approving again says already approved and adds none", async ({ page, request }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    const proposalId = await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Approve..." }).click();
+    await page.getByRole("button", { name: "Approve and commit 1 file" }).click();
+
+    await expect(page.getByRole("heading", { level: 1, name: "Committed 1 file" })).toBeVisible();
+    const commits = await githubCommits(request);
+    expect(commits, JSON.stringify(commits)).toHaveLength(1);
+    expect(touchedPaths(commits[0])).toEqual([PROPOSED_FILE]);
+    expect(commits[0].onMain).toBe(true);
+    expect(commits[0].message).not.toMatch(/@/); // no email in the commit message (threat model test 24)
+
+    // Approve again through the API (what a double tap or a retry would send): 409, no new commit.
+    const token = await accessTokenFor(request, OWNER);
+    const again = await request.post(`${SITE}/api/proposals/${proposalId}/approve`, { headers: { ...bearer(token), ...sameOrigin } });
+    expect(again.status()).toBe(409);
+    expect((await again.json()).status).toBe("committed");
+    expect(await githubCommits(request)).toHaveLength(1);
+
+    // Approve again through the UI: reopening the proposal shows the already-approved banner and no Approve button.
+    await page.getByRole("button", { name: "Back to chat" }).click();
+    await expect(page.locator("article.console-proposal").last()).toContainText("Published");
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "already published" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve..." })).toHaveCount(0);
+    expect(await githubCommits(request)).toHaveLength(1);
+  });
+
+  test("Reject (Send back) on a second proposal changes nothing on GitHub", async ({ page, request }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    // First proposal: approved, so the count we compare against is 1, not 0.
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Approve..." }).click();
+    await page.getByRole("button", { name: "Approve and commit 1 file" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Committed 1 file" })).toBeVisible();
+    await page.getByRole("button", { name: "Back to chat" }).click();
+    const before = await githubCommits(request);
+    expect(before).toHaveLength(1);
+
+    // Second proposal: sent back.
+    await sendChat(page, "Please propose another change.");
+    const second = page.locator("article.console-proposal").nth(1);
+    await expect(second.getByRole("heading", { name: /proposed 1 change/ })).toBeVisible();
+    await second.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Send back" }).click();
+    await expect(second).toContainText("Sent back");
+    const after = await githubCommits(request);
+    expect(after.map((c) => c.sha)).toEqual(before.map((c) => c.sha));
+    const head = await (await request.get(`${MOCK}/__mock/github/commits`)).json();
+    expect(head.head).toBe(before[0].sha);
+  });
+
+  test("Send back on a first proposal leaves GitHub with zero commits and the card says Sent back", async ({ page, request }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Send back" }).click();
+    await expect(page.locator("article.console-proposal").last()).toContainText("Sent back");
+    expect(await githubCommits(request)).toHaveLength(0);
+  });
+
+  test("a model reply with HTML in it renders as literal text (threat model test 44)", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    const dialogs: string[] = [];
+    page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
+    // The mock Claude echoes what the user said, so the "model reply" carries the markup.
+    await sendChat(page, `<img src=x onerror=alert(1)> <script>alert(2)</script>`);
+    await expect(page.locator(".bubble--agent .bubble__text")).toContainText("<img src=x onerror=alert(1)>");
+    await expect(page.locator("#view-chat img, #view-chat script")).toHaveCount(0);
+    expect(dialogs).toEqual([]);
+  });
+});
+
+test.describe("session expiry", () => {
+  test("a 401 from the API shows the sign-in prompt", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await page.route("**/api/agent-chat", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthorized", message: "Sign in required." } } }));
+    await sendChat(page, "hello");
+    const dialog = page.getByRole("dialog", { name: "Please sign in again" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+  });
+
+  test("a cleared token shows the sign-in prompt on the next action", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await page.evaluate(() => localStorage.clear());
+    await sendChat(page, "hello");
+    await expect(page.getByRole("dialog", { name: "Please sign in again" })).toBeVisible();
+  });
+
+  test("signing out ends access: the next API call with the old token on a fresh load shows sign-in", async ({ page }) => {
+    await signInAsOwner(page);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /auth-token/.test(k)))).toEqual([]);
+  });
+});
+
+test.describe("browser never talks to Claude or GitHub", () => {
+  test("a full flow (sign in, chat, propose, review, approve) sends no request off this origin except to our own paths", async ({ page, context }) => {
+    const urls: string[] = [];
+    context.on("request", (r) => urls.push(r.url()));
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Approve..." }).click();
+    await page.getByRole("button", { name: "Approve and commit 1 file" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Committed 1 file" })).toBeVisible();
+
+    expect(urls.length).toBeGreaterThan(10);
+    const bad = urls.filter((u) => /anthropic\.com|api\.github\.com|githubusercontent|:9999|\/anthropic\/|\/github\//.test(u));
+    expect(bad, "requests to Claude or GitHub from the browser").toEqual([]);
+    const foreign = urls.filter((u) => !u.startsWith(SITE) && !u.startsWith("data:") && !u.startsWith("blob:"));
+    expect(foreign, "requests to any other origin").toEqual([]);
+  });
+});

@@ -1,6 +1,8 @@
 # 3. Architecture: static Netlify site and Netlify Functions
 
 > **v1 update (2026-11-29, Arlo):** this doc now reflects ADR 0002 (Supabase Auth for console sign-in) and ADR 0003 (public library, console at `/agents/`, `/api/config`, mock-friendly base URLs, `knowledge/` not console-writable, no background jobs in v1). The endpoint contracts are in [`docs/design/api.md`](design/api.md). Deferred pieces are kept below, marked **deferred**.
+>
+> **Wave 3 update (2026-11-30, Arlo):** the repo layout, `netlify.toml` excerpt, storage and env tables now match what shipped, and ADR 0004 is recorded (no skills in console prompts, text-only hand-off, compare-and-swap and a chat lock in Blobs, gated test overrides, one shared content schema).
 
 ## Overview
 
@@ -21,7 +23,7 @@
                                          agent-chat ──────────────────────────────────▶ Claude API
                                          agent-chat (read tools), proposal-get ───────▶ GitHub REST API
                                          proposal-approve ────────────────────────────▶ GitHub (commit to main)
-                                         Netlify Blobs: proposals, usage counters           │
+                                         Netlify Blobs: proposals, usage, chat locks        │
                                          Continuous deployment ◀──── push to main ── GitHub repo
 ```
 
