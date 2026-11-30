@@ -60,79 +60,98 @@ Everything a client reads is static. Functions exist only where a secret or a wr
 ├─ netlify.toml
 ├─ package.json
 ├─ astro.config.mjs            # Astro, static output to dist/
-├─ content/                    # Markdown + front matter (doc 1)
-│  ├─ blog/  articles/  trainings/  resources/   # slugs unique across all four
-├─ public/                     # copied as-is
+├─ content/                    # Markdown + front matter (doc 1); _templates/ is not loaded
+│  ├─ blog/  articles/  trainings/  resources/   # slug = file name, unique across all four
+├─ public/                     # copied as-is (mobile-pwa-expert)
 │  ├─ manifest.webmanifest  sw.js  offline/index.html
-│  ├─ icons/  screens/  scripts/pwa.js
+│  ├─ icons/  scripts/pwa.js
 │  └─ files/                   # downloadable resources (PDF, DOCX, XLSX), public in v1
-├─ src/                        # page templates, components, styles, client JS
+├─ src/                        # page templates, components, styles, client JS (frontend-engineer)
+│  ├─ content.config.ts               # collections; uses lib/content-schema.ts
+│  ├─ lib/
+│  │  ├─ content-schema.ts            # THE content schema: build gate + propose_changes (ADR 0004 §5)
+│  │  ├─ content.ts                   # all items, duplicate-slug check
+│  │  └─ no-raw-html.mjs              # Markdown raw-HTML guard
 │  ├─ pages/
-│  │  ├─ index.astro                  # /
+│  │  ├─ index.astro  404.astro       # /
 │  │  ├─ library/index.astro          # /library/
 │  │  ├─ library/[slug].astro         # /library/<slug>/
-│  │  ├─ how-it-works.astro  resources.astro  guide.astro
-│  │  └─ agents/index.astro           # /agents/ Agent Console (doc 4), owned by agent-console-engineer
-│  ├─ layouts/  components/  styles/
-│  └─ scripts/
-│     └─ agents/                      # console client JS: supabase client, SSE reader, views
+│  │  ├─ how-it-works.astro  resources.astro  guide.astro   # guide renders src/guide/guide.md
+│  │  ├─ content/index.json.ts        # /content/index.json
+│  │  └─ agents/index.astro           # /agents/ Agent Console shell (agent-console-engineer)
+│  ├─ console/                        # console client: console.js, sse.js, diff.js, copy.js, console.css
+│  ├─ guide/guide.md                  # the owner's guide (technical-writer)
+│  ├─ layouts/  components/  styles/  scripts/
 ├─ netlify/
-│  └─ functions/               # server code (TypeScript, .mts)
+│  └─ functions/               # server code (TypeScript, .mts), agent-console-engineer
 │     ├─ config.mts                   # GET  /api/config (public)
 │     ├─ agents-list.mts              # GET  /api/agents
-│     ├─ agent-chat.mts               # POST /api/agent-chat (streaming)
-│     ├─ proposal-get.mts             # GET  /api/proposals/:id
+│     ├─ agent-chat.mts               # POST /api/agent-chat (streaming); read tools + propose handler
+│     ├─ proposal-get.mts             # GET  /api/proposals/:id (diff with `diff`)
 │     ├─ proposal-approve.mts         # POST /api/proposals/:id/approve
 │     ├─ proposal-reject.mts          # POST /api/proposals/:id/reject
 │     └─ _lib/
-│        ├─ auth.ts                   # requireSuperAdmin, checkOrigin (Supabase getUser)
-│        ├─ http.ts                   # json(), error(), no-store headers
-│        ├─ schemas.ts                # zod schemas for bodies and tool inputs
-│        ├─ agents.ts  models.ts      # parse .claude/agents, model allow-list
-│        ├─ prompt.ts                 # agent body + knowledge files, 150 KB cap
-│        ├─ tools.ts  claude.ts       # tool loop, Anthropic client (ANTHROPIC_BASE_URL)
-│        ├─ github.ts                 # GITHUB_API_URL base, read + commit
-│        ├─ proposals.ts  diff.ts     # Blobs record, unified diffs
-│        ├─ allowlist.ts              # write allow-list (security-expert)
-│        └─ budget.ts                 # daily token budget
+│        ├─ config.ts                 # the only reader of process.env; override gating (ADR 0004 §4)
+│        ├─ http.ts                   # secureHeaders, errorResponse, guards, logEvent, requireOwner
+│        ├─ supabase-auth.ts          # requireSuperAdmin: getUser + app_metadata.role
+│        ├─ schemas.ts                # zod: chat body, tool inputs, stored records; sanitizeHistory
+│        ├─ agents.ts                 # parse .claude/agents, knowledge selection, system prompt
+│        ├─ claude.ts                 # model allow-list, Anthropic client, streaming tool loop
+│        ├─ github.ts                 # reads, approveAndCommit (Git Data API)
+│        ├─ blobs.ts                  # the only @netlify/blobs importer: proposals, usage, locks, CAS
+│        ├─ allowlist.ts              # write allow-list + content scan (security-expert sign-off)
+│        └─ content-check.ts          # REQUIRED, not yet built: runs src/lib/content-schema.ts (ADR 0004 §5)
 │  # deferred: agent-job.mts, agent-run.mts (background), job-status.mts, edge-functions/member-gate.ts
+├─ scripts/                    # build helpers + local harness (never deployed): local-server, mock-services,
+│                              # dev-local, scan-secrets, make-worksheets
 ├─ .claude/agents/             # agent definitions (doc 4)
 ├─ knowledge/<agent>/docs|examples/   # agent reference notes; read into prompts, never console-writable
-├─ tests/                      # doc 5
-└─ docs/                       # these docs, adr/, design/
+├─ tests/unit/{functions,lib}/ # doc 5
+└─ docs/                       # these docs, adr/, design/, security/, guides/
 ```
+
+**Module boundaries (Wave 3).** The functions may import from `src/lib/content-schema.ts` and nothing else under `src/`. `src/` never imports from `netlify/`. The scripts under `scripts/` are local tools; `netlify.toml` doesn't reference them and they are not a server in production.
 
 ## Build
 
 - **Static generator**: Astro (static output), decided for v1. Markdown content collections with a typed schema for the doc-1 fields, zero JS by default, and Decap CMS has an Astro guide. The output must be plain static files in `dist/`.
 - **Build steps**: `astro build` (pages + `/content/index.json`) then `npx pagefind --site dist` (search index).
-- **Schema validation at build time**: reject content missing required fields (`title`, `summary`, `outcome`, `type`, `access`, `hero_alt` when `hero_image` is set). An agent proposal that breaks the schema fails the build, and Netlify keeps the previous deploy live.
+- **Schema validation at build time**: reject content missing required fields (`title`, `summary`, `outcome`, `type`, `access`, `hero_alt` when `hero_image` is set). The schema lives in `src/lib/content-schema.ts`, and **the same module** runs in `propose_changes` (ADR 0004 §5; not yet built), so broken front matter is refused before review. The build stays the final gate: if it fails, Netlify keeps the previous deploy live, but `main` stays broken until a fix lands, which is why the propose-time check matters.
+
+`netlify.toml` (owner netlify-engineer) is the source of truth. The parts this design depends on:
 
 ```toml
-# netlify.toml
 [build]
-  command = "npm run build"
+  command = "npm run build"        # astro build && pagefind --site dist
   publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"
 
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  # agents-list and agent-chat read these at runtime (agent files + their knowledge, ADR 0003)
-  included_files = [".claude/agents/**", "knowledge/*/docs/**", "knowledge/*/examples/**"]
+  # agents-list and agent-chat read these at runtime (agent files + their knowledge, ADR 0003).
+  # .claude/skills/** is deliberately NOT included (ADR 0004 §1).
+  included_files = [".claude/agents/**", "knowledge/*/docs/**", "knowledge/*/examples/**",
+                    "!**/node_modules/**", "!**/*.png", "!**/*.jpg", "!**/*.webp"]
 
 # member-gate edge functions on /library/*, /files/*: deferred (library is public in v1, ADR 0003)
 
 [[headers]]
   for = "/*"
   [headers.values]
-    # <project-ref> is the owner's Supabase project; supabase-js on /agents/ calls it (ADR 0002)
-    Content-Security-Policy = "default-src 'self'; img-src 'self' data:; connect-src 'self' https://<project-ref>.supabase.co; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    # Target: connect-src pinned to the one project origin (Rook §3.6). Shipped today: https://*.supabase.co (open item).
+    # 'wasm-unsafe-eval' lets Pagefind compile its WebAssembly; it does not allow JS eval.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://<project-ref>.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
 [[headers]]
-  for = "/sw.js"
-  [headers.values]
+  for = "/sw.js"                   # no-cache; also /manifest.webmanifest and /pagefind/* revalidate,
+  [headers.values]                 # /_astro/* is immutable for a year
     Cache-Control = "no-cache"
 ```
 
@@ -173,12 +192,13 @@ The service worker must not cache the login response or `/api/*` (doc 2). Member
 | Store | Keys | Consistency | Contents |
 |---|---|---|---|
 | `proposals` | `<proposalId>` (`p_…`) | strong | `ProposalRecord`: `{ id, version, status: pending|committing|committed|rejected|conflict, agentId, summary, files: [{path, action, content?, baseSha}], baseCommit, createdAt, createdBy, decidedAt?, decidedBy?, commitSha?, commitUrl?, conflictPaths? }`. Full type and transitions in [`docs/design/api.md`](design/api.md) |
-| `usage` | `day/<YYYY-MM-DD>` (UTC) | strong | `{ inputTokens, outputTokens, requests }` for the daily budget |
+| `usage` | `day/<YYYY-MM-DD>` (UTC) | strong | `{ inputTokens, outputTokens, requests }` for the daily budget (`requests` counts model turns) |
+| `locks` | `chat/<userId>` | strong | `{ expiresAt }`: one open chat stream per user, 70 s TTL (ADR 0004 §3) |
 | `jobs` (**deferred**) | `<jobId>` | strong | `{ status: queued|running|done|paused|error, agent, attempts, events: [...], proposalId?, error? }` |
 
 There is no `sessions` store: console sessions live in Supabase Auth (ADR 0002), and every request is checked live with `getUser`.
 
-Use `getStore({ name, consistency: "strong" })` for all of these: eventual consistency (up to 60 s) could let an approval read an old proposal, or a job poll see stale status.
+Use `getStore({ name, consistency: "strong" })` for all of these: eventual consistency (up to 60 s) could let an approval read an old proposal, or a job poll see stale status. All access goes through `netlify/functions/_lib/blobs.ts`. Status changes and lock takeovers are conditional writes (`onlyIfNew`, `onlyIfMatch` with the etag), supported by the installed `@netlify/blobs` 11.1.12. That was checked in the package's type definitions, not yet in Netlify's docs.
 
 ## Environment variables (Netlify UI → Functions scope only)
 
@@ -193,12 +213,17 @@ Use `getStore({ name, consistency: "strong" })` for all of these: eventual consi
 | `SUPABASE_URL` | config, every console function (`getUser`) | no | `https://<project-ref>.supabase.co`; can point at a mock in tests |
 | `SUPABASE_ANON_KEY` | config, every console function | no (public by design) | Returned to the browser by `/api/config`. Never set `SUPABASE_SERVICE_ROLE_KEY` |
 | `DAILY_TOKEN_BUDGET` | budget check | no | Optional; default `2000000` |
+| `CONSOLE_OWNER_IDS` | every console function | no | Optional comma-separated Supabase user ids, on top of the role check |
+| `SUPABASE_CUSTOM_DOMAIN` | config, every console function | no | Optional; https origin used instead of `*.supabase.co` |
 
-**Tests and local only** (never set in production; ADR 0003):
+All functions read env only through `netlify/functions/_lib/config.ts`.
+
+**Tests and local only** (never set on Netlify in any context; ADR 0003 §4 as refined by ADR 0004 §4):
 
 | Name | Default | Purpose |
 |---|---|---|
-| `ANTHROPIC_BASE_URL` | SDK default | Point `@anthropic-ai/sdk` at a mock server |
+| `ALLOW_TEST_OVERRIDES` | unset | Must be `1`, and the deploy context must not be `production`, for the two below to be honoured; otherwise they are ignored and `override_ignored` is logged |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` (always passed explicitly) | Point `@anthropic-ai/sdk` at a mock server |
 | `GITHUB_API_URL` | `https://api.github.com` | Point the GitHub client at a mock server |
 
 **Deferred** (not set in v1):
@@ -227,7 +252,7 @@ Keeping secrets **out of the Builds scope** matters: the build runs code from th
 | Search | Pagefind | MIT |
 | Optional CMS UI | Decap CMS | MIT |
 | Optional SW helper | Workbox | MIT |
-| Markdown front-matter parsing in functions | `gray-matter` or `yaml` | MIT / ISC |
+| Markdown front-matter parsing in functions | `yaml` | ISC |
 | Validation | `zod` | MIT |
 | Console sign-in client and server check | `@supabase/supabase-js` | MIT |
 | Unified diffs for proposal review | `diff` | BSD-3-Clause |
@@ -239,6 +264,7 @@ The Claude API (paid, usage-based) and GitHub REST API (free for this use) are t
 - [ADR 0001](adr/0001-static-front-end-plus-functions.md): static front end + Functions, no other servers.
 - [ADR 0002](adr/0002-supabase-auth-for-console.md): Supabase Auth for console sign-in.
 - [ADR 0003](adr/0003-v1-build-decisions.md): v1 build decisions.
+- [ADR 0004](adr/0004-wave-3-console-decisions.md): Wave 3 console decisions (no skills in prompts, text-only hand-off, CAS and locks in Blobs, gated overrides, one content schema, narrowed allow-list).
 
 ## Sources
 

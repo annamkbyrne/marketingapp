@@ -1,6 +1,8 @@
 # 4. Agent Console: design, security, and long jobs
 
 > **v1 update (2026-11-29, Arlo):** the console is at `/agents/` (not `/console/`), sign-in is Supabase Auth with a `super_admin` role check (§4.4, ADR 0002), and background jobs (§4.3) are deferred (ADR 0003). Endpoint contracts: [`docs/design/api.md`](design/api.md). Where the rest of this doc says "admin session", read "valid Supabase bearer token with `app_metadata.role === "super_admin"`".
+>
+> **Wave 3 update (2026-11-30, Arlo):** §4.1, §4.2 and §4.4 now describe what shipped (ADR 0004). The write allow-list is content Markdown plus `docs/guides/` only, the chat sketch is replaced by the shipped structure, and console prompts don't include skills. §4.3 is still the deferred job design.
 
 The Agent Console is a page inside the deployed app (`/agents/`) where the owner:
 
@@ -33,6 +35,7 @@ You are the content editor for The Solo Journal...
 | `personality` | yes | appended to the system prompt |
 | body | no (owner can open the file on GitHub) | system prompt |
 | `tools` | no | **ignored** by the console. The console gives every agent the same fixed tool set below; Claude Code uses this field when the agents run in Claude Code. |
+| `skills` | no | **ignored** by the console in v1 (ADR 0004 §1). Skills are Claude Code build standards; console agents get their own `knowledge/<id>/` notes instead. |
 
 **Model resolution** happens server-side against an allow-list. Anything not in the table is rejected, so an edited agent file can't pick an arbitrary or more expensive model:
 
@@ -45,14 +48,16 @@ You are the content editor for The Solo Journal...
 
 Current models (Claude docs, models overview): Opus 5.5 ($4 / $20 per million input/output tokens, default effort `medium`, thinking always on), Sonnet 5.5 ($2 / $10, default effort `high`), Haiku 5.5 (from $0.10 / $0.50, default effort `medium`). All have a 1M-token context window and 128K max output.
 
-The files are bundled into the functions with `included_files = [".claude/agents/**"]` (doc 3), so the list reflects the deployed commit. `GET /api/agents` parses them (with `gray-matter`), and returns `{ id, name, description, model, personality }` only.
+The files are bundled into the functions with `included_files` (`.claude/agents/**` plus each agent's `knowledge/*/docs/**` and `knowledge/*/examples/**`; doc 3), so the list reflects the deployed commit. `GET /api/agents` parses them (with `yaml`) and returns `{ id, name, firstName, model, modelId, personality, description, knowledge, knowledgeOmitted }`, never the body (`docs/design/api.md`).
+
+**System prompt** = agent body + `Personality:` + the agent's knowledge files (150 KB cap, whole files only) + the fixed console preamble. No skills.
 
 ## 4.2 Flow
 
 ```
 Owner            Console UI              Functions                         Claude API        GitHub
-  │ login ─────▶ POST /api/auth/login ─▶ verify hash, set __Host-sj_admin
-  │ open ──────▶ GET /api/agents ──────▶ parse .claude/agents/*.md
+  │ sign in ───▶ supabase-js (email+password or Google) ───────────────────────────────▶ Supabase Auth
+  │ open ──────▶ GET /api/agents ──────▶ Bearer → getUser → super_admin; parse .claude/agents/*.md
   │ message ───▶ POST /api/agent-chat ─▶ stream ───────────────────────▶ messages.stream
   │              ◀── SSE text deltas ◀── text_delta events  ◀───────────
   │                                      tool: read_file ──────────────────────────────────▶ GET contents
@@ -60,7 +65,7 @@ Owner            Console UI              Functions                         Claud
   │              ◀── "proposal ready" card (id only)
   │ review ────▶ GET /api/proposals/:id ▶ load proposal + current files → diff
   │ Approve ───▶ POST /api/proposals/:id/approve
-  │                                      re-check session, Origin, CSRF, status, allow-list
+  │                                      re-check Origin, token + role, status, allow-list; CAS → committing
   │                                      create tree → commit → update ref (main) ─────────▶ Git Data API
   │              ◀── committed <sha>                                           push to main ─▶ Netlify build & deploy
 ```
@@ -71,85 +76,26 @@ All three are client tools defined with `strict: true` so inputs match the schem
 
 | Tool | What it does | Limits |
 |---|---|---|
-| `list_files` `{ prefix }` | Lists repo paths at `main` (Git trees API, recursive), filtered | Read deny-list applies |
-| `read_file` `{ path }` | Returns a file's text at `main` (contents API) | Read deny-list; ≤ 200 KB; text only |
-| `propose_changes` `{ summary, files: [{ path, action: create|update|delete, content? }] }` | Validates against the **write allow-list**, saves a proposal in Blobs, returns `proposalId` | Never commits |
+| `list_files` `{ prefix }` | Lists repo paths at `main` (Git trees API, recursive), filtered | `prefix` under `content/` or `docs/`; read deny-list; ≤ 500 paths |
+| `read_file` `{ path }` | Returns a file's text at `main` (contents API) | Under `content/` or `docs/`; `.md .txt .json .yml .yaml .csv`; ≤ 200 KB |
+| `propose_changes` `{ summary, files: [{ path, action: create|update|delete, content }] }` | Validates against the **write allow-list** (and, once ADR 0004 §5 ships, the content schema), checks create/update against the current file, saves a proposal in Blobs, returns `proposalId` | Never commits |
 
 Tool results that come from repository files are **data, not instructions**. The system prompt says so, and the approval gate is the backstop (see prompt injection below).
 
-### Chat function sketch (TypeScript, `@anthropic-ai/sdk`)
+### Chat function as shipped (`netlify/functions/agent-chat.mts`)
 
-```ts
-// netlify/functions/agent-chat.mts
-import Anthropic from "@anthropic-ai/sdk";
-import type { Config, Context } from "@netlify/functions";
-import { requireAdmin, checkOrigin } from "./_lib/session.ts";
-import { loadAgent } from "./_lib/agents.ts";
-import { tools, runTool } from "./_lib/tools.ts";
-import { checkBudget, recordUsage } from "./_lib/budget.ts";
+The Wave 1 sketch that stood here is replaced by the shipped code. The full contract is in `docs/design/api.md`. How the code is laid out:
 
-const client = new Anthropic(); // reads ANTHROPIC_API_KEY from process.env
-const DEADLINE_MS = 45_000;     // leave headroom under Netlify's 60 s streaming limit
-
-export default async (req: Request, _ctx: Context) => {
-  await requireAdmin(req); checkOrigin(req); await checkBudget();
-  const { agentId, messages } = await req.json();       // validate with zod in real code
-  const agent = await loadAgent(agentId);                // resolves model via allow-list
-  const started = Date.now();
-  const enc = new TextEncoder();
-
-  const body = new ReadableStream({
-    async start(controller) {
-      const send = (event: string, data: unknown) =>
-        controller.enqueue(enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
-      const convo: Anthropic.MessageParam[] = messages;
-      try {
-        for (let turn = 0; turn < 8; turn++) {
-          const stream = client.messages.stream({
-            model: agent.model,
-            max_tokens: 16000,
-            system: agent.systemPrompt,
-            output_config: { effort: "medium" },
-            tools,                                   // strict: true, eager_input_streaming: true
-            messages: convo,
-          });
-          stream.on("text", (t) => send("text", t));
-          const msg = await stream.finalMessage();
-          await recordUsage(msg.usage);
-          convo.push({ role: "assistant", content: msg.content });
-
-          if (msg.stop_reason === "refusal") { send("error", "The agent declined this request."); break; }
-          if (msg.stop_reason === "max_tokens") { send("error", "Reply was cut off."); break; }
-          if (msg.stop_reason !== "tool_use") break;   // end_turn: done
-
-          const results = await Promise.all(
-            msg.content.filter((b) => b.type === "tool_use")
-              .map((b) => runTool(b, { onProposal: (id) => send("proposal", { id }) })),
-          );
-          convo.push({ role: "user", content: results }); // all tool_results in ONE user message
-
-          if (Date.now() - started > DEADLINE_MS) {      // hand off instead of hitting 60 s
-            send("handoff", { messages: convo });
-            break;
-          }
-        }
-        send("done", {});
-      } catch (err) {
-        send("error", "Something went wrong. Try again.");  // log details server-side only
-      } finally {
-        controller.close();
-      }
-    },
-  });
-  return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } });
-};
-
-export const config: Config = {
-  path: "/api/agent-chat",
-  method: "POST",
-  rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ["ip", "domain"] },
-};
-```
+| Step | Where |
+|---|---|
+| Method, JSON content type, Origin, config, owner check, 256 KB body cap, budget, zod parse, agent lookup | `agent-chat.mts`, using `_lib/http.ts`, `_lib/config.ts`, `_lib/schemas.ts`, `_lib/agents.ts` |
+| Browser history reduced to text (`sanitizeHistory`); tool blocks from the browser never run | `_lib/schemas.ts` |
+| One open stream per user (Blobs `locks`, 70 s) | `_lib/blobs.ts` |
+| System prompt (body + personality + knowledge + preamble), cached per instance | `_lib/agents.ts` |
+| Streaming tool loop: 8 turns, 45 s deadline, budget before every turn, `tool_choice: auto`, explicit `baseURL`, abort on disconnect | `_lib/claude.ts` `streamChatTurn` |
+| `list_files`, `read_file`, `propose_changes` handlers | `agent-chat.mts` (move to `_lib/tools.ts` before background jobs reuse them) |
+| `handoff` (text-only messages), `error`, `done` always last, lock released in `finally` | `agent-chat.mts` |
+| `config = { path: "/api/agent-chat", rateLimit: { windowLimit: 6, windowSize: 60, aggregateBy: ["ip","domain"] } }`, no `method` | `agent-chat.mts` |
 
 Notes for the implementing agent:
 - **Validate tool inputs** before running them. With `eager_input_streaming: true` the API no longer validates streamed tool input, so parse it with the zod schema and return an `is_error: true` tool result if it fails.
@@ -205,7 +151,7 @@ Replaces the earlier `ADMIN_PASSWORD_HASH` password gate and `__Host-sj_admin` s
   4. `user.app_metadata.role === "super_admin"`, else **403**. **Never** read `user_metadata`: users can change their own `user_metadata`; only the project owner can set `app_metadata`.
   No side effect (Claude call, Blobs write, GitHub call) happens before these checks pass. Auth failures on `agent-chat` are JSON responses, sent before any SSE stream starts.
 - **CSRF:** browsers never attach an `Authorization` header on their own, so a cross-site page can't make an authenticated request. The Origin check stays as defence in depth. There is no `x-csrf-token` in v1.
-- **Rate limits:** sign-in is rate-limited by Supabase, not by us. Free and Personal plans allow **2** code-based Netlify rules per project: use them on `agent-chat` (20/min) and `proposal-approve` (10/min). The other endpoints rely on the role check and the budget.
+- **Rate limits:** sign-in is rate-limited by Supabase, not by us. Free and Personal plans allow **2** code-based Netlify rules per project: use them on `agent-chat` (6/min) and `proposal-approve` (10/min). The other endpoints rely on the role check and the budget.
 - **Supabase project settings (owner):** turn off public sign-ups; enable the Google provider; set Site URL and Redirect URLs to the production `/agents/` URL (Deploy Preview URLs only if the owner wants to sign in there); set `app_metadata.role = "super_admin"` on the owner's user only; keep no tables in exposed schemas (the anon key reaches the Data API) and turn the Data API off if the dashboard allows it.
 - **Sign-out** calls `supabase.auth.signOut()`, which ends the session at Supabase; the console then clears its in-memory state.
 - **CSP:** `connect-src 'self' https://<project-ref>.supabase.co` (doc 3). The service worker never intercepts cross-origin requests or `/api/*`.

@@ -48,7 +48,7 @@ test.describe("signed out and wrong people", () => {
 
   test("the Google button starts Google OAuth with redirectTo /agents/ (navigation intercepted, not followed)", async ({ page }) => {
     const seen: URL[] = [];
-    await page.route("**/auth/v1/authorize**", async (route) => {
+    await page.route(/\/auth\/v1\/authorize/, async (route) => {
       seen.push(new URL(route.request().url()));
       // 204 = "no content": the browser stays on the page, so Google is never visited.
       await route.fulfill({ status: 204 });
@@ -113,22 +113,60 @@ test.describe("owner", () => {
     await expect(card.getByRole("button", { name: /approve/i })).toHaveCount(0); // no Approve on the card
   });
 
-  test("the diff shows added and removed lines with text markers, never colour alone", async ({ page }) => {
+  test("the diff shows added lines with a + marker and hidden text, plus per-file counts", async ({ page }) => {
     await signInAsOwner(page);
     await openChatWith(page, "qa-engineer");
     await proposeInChat(page);
     await page.getByRole("button", { name: "Review changes" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Review 1 change" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: PROPOSED_FILE })).toBeVisible();
+    await expect(page.getByRole("list", { name: "1 file" })).toContainText(PROPOSED_FILE);
+    await expect(page.getByRole("list", { name: "1 file" })).toContainText("2 added, 0 removed");
     const added = page.locator(".diff__row--add");
-    await expect(added.first()).toBeVisible();
+    await expect(added).toHaveCount(2);
     await expect(added.first().locator(".diff__sign")).toHaveText("+");
     await expect(added.first().locator(".sr-only")).toHaveText("Added:");
+    await expect(added.last()).toContainText("Proposed by the mock agent");
+    // Unchanged context lines carry no colour-only meaning either: a blank sign column, no add/remove words.
+    await expect(page.locator(".diff__row--ctx").first().locator(".sr-only")).toHaveCount(0);
+  });
+
+  test("a changed line shows both the + and the − marker with Added and Removed text (diff served with a replaced line)", async ({ page }) => {
+    // The mock Claude only ever appends lines, so no removed line occurs naturally. Rewrite the diff in the
+    // proposal response (same shape the function sends) to cover the removal path of the diff view.
+    const diff = [
+      "===================================================================",
+      "--- a/content/blog/one-next-step-per-page.md",
+      "+++ b/content/blog/one-next-step-per-page.md",
+      "@@ -49,3 +49,3 @@",
+      " If you cannot choose one, that tells you something.",
+      "-**Your next step:** read how to price your first offer.",
+      "+**Your next step:** read how to price your first offer today.",
+      " ",
+      "",
+    ].join("\n");
+    await page.route(/\/api\/proposals\/p_[^/]+$/, async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.files[0].diff = diff;
+      body.files[0].added = 1;
+      body.files[0].removed = 1;
+      await route.fulfill({ response: res, json: body });
+    });
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    const added = page.locator(".diff__row--add");
     const removed = page.locator(".diff__row--del");
-    await expect(removed.first(), "the proposal replaces a line, so a removed line exists").toBeVisible();
-    await expect(removed.first().locator(".diff__sign")).toHaveText("−");
-    await expect(removed.first().locator(".sr-only")).toHaveText("Removed:");
-    await expect(page.getByRole("list", { name: "1 file" })).toContainText(PROPOSED_FILE);
+    await expect(added).toHaveCount(1);
+    await expect(removed).toHaveCount(1);
+    await expect(added.locator(".diff__sign")).toHaveText("+");
+    await expect(removed.locator(".diff__sign")).toHaveText("\u2212");
+    await expect(added.locator(".sr-only")).toHaveText("Added:");
+    await expect(removed.locator(".sr-only")).toHaveText("Removed:");
+    await expect(removed).toContainText("read how to price your first offer.");
+    await expect(page.getByRole("list", { name: "1 file" })).toContainText("1 added, 1 removed");
   });
 
   test("the confirm dialog does not focus Approve; Cancel closes it and nothing is committed", async ({ page, request }) => {
