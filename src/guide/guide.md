@@ -39,6 +39,7 @@ Screens change over time. If a button name differs, look for the closest match i
 5. Add the rest as you get them in steps 4, 5 and 6: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GITHUB_TOKEN` and `ANTHROPIC_API_KEY`.
 6. Mark `GITHUB_TOKEN` and `ANTHROPIC_API_KEY` as secret values.
 7. Delete any of these if they exist: `ADMIN_PASSWORD_HASH`, `MEMBER_PASSWORD_HASH`, `SESSION_SECRET`, `INTERNAL_JOB_SECRET`.
+8. Never add `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL` or `GITHUB_API_URL`. They are for tests only. If you find one, delete it.
 
 ## 4. Create your Supabase project and make yourself super admin
 
@@ -53,8 +54,10 @@ Screens change over time. If a button name differs, look for the closest match i
 9. Open **Authentication**, then **Sign In / Providers**. Turn off **Allow new users to sign up**.
 10. Open **Authentication**, then **URL Configuration**. Set **Site URL** to your Netlify site address.
 11. Add `https://your-site.netlify.app/agents/` under **Redirect URLs**, using your own site address.
+12. Optional. If you use a Supabase custom domain, add `SUPABASE_CUSTOM_DOMAIN` in Netlify, with that `https://` address. Leave it out otherwise.
+13. Optional. To limit the console to your own user, add `CONSOLE_OWNER_IDS` in Netlify, with your Supabase user ID. Leave it out otherwise.
 
-The full steps, including Google sign-in, are in the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md).
+The full steps, including Google sign-in and the user ID, are in the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md).
 
 ## 5. Create a GitHub token
 
@@ -76,6 +79,8 @@ The full steps, including Google sign-in, are in the [Supabase setup guide](http
 
 ## 7. Deploy
 
+Before you deploy the live site, finish the go-live checklist in the [deploy and rollback guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/deploy-and-rollback.md#go-live-checklist). Then run the [Deploy Preview checks](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/deploy-preview-checks.md). Do not go live if a check fails.
+
 1. In Netlify, open **Deploys**.
 2. Select **Trigger deploy**, then **Deploy site**.
 3. Wait for the status **Published**. It takes a few minutes the first time.
@@ -95,6 +100,10 @@ The full steps, including Google sign-in, are in the [Supabase setup guide](http
 3. Check that the list of agents appears.
 4. Select an agent and send it the message "hello". You should get a reply.
 5. When an agent proposes a change, read the diff. Select **Approve** only if you want the change. Approve commits it to GitHub, and the site updates in about a minute.
+6. If a reply stops and a **Keep going** card appears, select **Keep going**. The reply continues in the same chat.
+7. If a proposal stays on **Committing…** for a long time, reload the page. Then open the repo on GitHub and look through the recent commits on `main`. A commit that ends with `(approved in Agent Console)` means the change went through. If you find no such commit, go back to the agent and ask it to propose the change again.
+
+Agents can change only library items: blogs, articles, trainings and resources. They cannot change the site's code, its settings or these guides.
 
 ## 10. Roll back a change
 

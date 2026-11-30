@@ -22,13 +22,15 @@ These docs are the shared context for the expert agents that will build the app.
 | [0001](adr/0001-static-front-end-plus-functions.md) | Static front end + Netlify Functions, no other servers |
 | [0002](adr/0002-supabase-auth-for-console.md) | Supabase Auth (auth only) for Agent Console sign-in, `super_admin` role check; owner-approved exception to "no other services" |
 | [0003](adr/0003-v1-build-decisions.md) | v1: public library, console at `/agents/`, `/api/config` runtime config, mock-friendly base URLs, `knowledge/` not console-writable, background jobs deferred |
+| [0004](adr/0004-wave-3-console-decisions.md) | Wave 3 console decisions: no skills in console prompts, text-only hand-off with "Keep going" in the same chat, Blobs compare-and-swap and chat locks, gated test overrides, one shared content schema |
 
 ### Owner guides (`guides/`) and project log
 
 | Doc | For |
 |---|---|
 | [Supabase setup](guides/supabase-setup.md) | Creating the Supabase project, owner account, super admin role, sign-in settings |
-| [Deploy and rollback](guides/deploy-and-rollback.md) | Connecting Netlify, environment variables, GitHub token, first deploy, checks, rollback |
+| [Deploy and rollback](guides/deploy-and-rollback.md) | Connecting Netlify, environment variables, GitHub token, go-live checklist, first deploy, checks, rollback |
+| [Deploy Preview checks](guides/deploy-preview-checks.md) | Checks to run on a Deploy Preview before go-live |
 | [Local development](guides/local-development.md) | Running the site and the functions on your computer, mock logins, tests |
 | [Changelog](../CHANGELOG.md) | What changed, by release (Keep a Changelog) |
 
@@ -42,15 +44,15 @@ Each agent's own reference notes and worked examples live in [`knowledge/`](../k
 - **Static first.** Everything a client reads is static HTML, CSS, JS and files, served by Netlify's CDN and cached by a service worker for offline reading.
 - **Functions only for secrets and writes**: runtime config, agent list, agent chat, proposals, approve/commit (agent jobs deferred). Console sign-in uses Supabase Auth only (ADR 0002).
 - **Secrets never reach the browser.** The Claude API key and the GitHub token live in Netlify environment variables scoped to Functions only.
-- **Nothing is committed without a human click.** Agents can only *propose*. The Approve function re-validates every path against an allow-list and commits with a fine-grained token that can reach this one repository only.
-- **Long agent work runs in a background function** (up to 15 minutes) that writes progress to Netlify Blobs; the browser polls. Short chat turns stream within the 60-second limit.
+- **Nothing is committed without a human click.** Agents can only *propose*. The Approve function re-validates every path against an allow-list and commits with a fine-grained token that can reach this one repository only. In v1 the allow-list is library content only (ADR 0004).
+- **Long agent work continues in the same chat.** A chat turn streams within the 60-second limit. If it runs out of time or steps, the console shows a "Keep going" card, and the owner selects it to continue in the same chat (ADR 0004 §2). Background jobs are deferred.
 - **Models**: agents name a model in their file (`opus`, `sonnet`, `haiku`, or a full ID). The default is `claude-opus-5-5`.
 
 ## Open questions for the owner
 
 1. **Member access**: one shared client password, or individual client logins? (Doc 3 lists the options. In v1 the library is public until this is answered; ADR 0003.)
 2. **Netlify plan**: Netlify's built-in site Password Protection needs a Pro plan; the design in doc 3 works on the Free plan too.
-3. **What agents may change**: doc 4 proposes a starting allow-list (content, styles, page templates). Widening it is a security decision.
+3. **Widening what agents may change**: in v1 agents can propose changes only to library content (`content/blog`, `content/articles`, `content/trainings`, `content/resources`). Site code, settings, the owner guides and the design docs are out of reach. Adding any folder is a security decision and needs security sign-off.
 
 ## How these docs were researched
 

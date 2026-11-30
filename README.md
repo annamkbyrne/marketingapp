@@ -19,7 +19,7 @@ The design rule: **static front end, Netlify Functions for the Claude and GitHub
 | Part | What it is |
 |---|---|
 | Site | [Astro](https://astro.build/) static output in `dist/`, [Pagefind](https://pagefind.app/) search index |
-| Hosting | [Netlify](https://www.netlify.com/): static files, Functions, Blobs (proposals and daily usage counts) |
+| Hosting | [Netlify](https://www.netlify.com/): static files, Functions, Blobs (proposals, daily usage counts and chat locks) |
 | Agent calls | [Claude API](https://docs.claude.com/) (Console only), [GitHub REST API](https://docs.github.com/en/rest) (read files, commit on Approve) |
 | Console sign-in | [Supabase Auth](https://supabase.com/docs/guides/auth) only (email and password, or Google). No Supabase database. |
 | Tests | [Vitest](https://vitest.dev/) (unit), [Playwright](https://playwright.dev/) (end to end) |
@@ -34,7 +34,7 @@ Decisions are in [`docs/`](docs/README.md). The Supabase exception is in [ADR 00
 | `src/` | Pages, components, styles and client scripts |
 | `src/guide/guide.md` | The owner guide, shown at `/guide/` |
 | `public/` | Files copied as they are: manifest, service worker, icons, downloadable files |
-| `netlify/functions/` | Server code for the Claude and GitHub calls. `_lib/allowlist.ts` lists the only paths agents may change. |
+| `netlify/functions/` | Server code for the Claude and GitHub calls. `_lib/allowlist.ts` lists the only paths agents may change: library Markdown in `content/`. |
 | `.claude/agents/`, `.claude/skills/` | The agent team and its shared skills |
 | `knowledge/<agent>/` | Each agent's reference notes (`docs/`) and worked examples (`examples/`) |
 | `docs/` | Design docs, decision records (`adr/`), owner guides (`guides/`) |
@@ -66,7 +66,7 @@ If Chromium is missing for end-to-end tests, run `npx playwright install chromiu
 The full walkthrough, with screens and rollback, is in [`docs/guides/deploy-and-rollback.md`](docs/guides/deploy-and-rollback.md). The short version:
 
 1. **Connect your existing repo** `annamkbyrne/marketingapp` in Netlify. Select **Add new project** → **Import an existing project** → **GitHub**, then choose `annamkbyrne/marketingapp`.
-3. **Check the build settings.** They come from `netlify.toml`:
+2. **Check the build settings.** They come from `netlify.toml`:
 
    | Setting | Value |
    |---|---|
@@ -74,11 +74,13 @@ The full walkthrough, with screens and rollback, is in [`docs/guides/deploy-and-
    | Publish directory | `dist` |
    | Functions directory | `netlify/functions` |
 
-4. **Add the environment variables** (table below). Set the scope to **Functions** only, and mark the secrets as secret.
-5. **Create the Supabase project** and make yourself super admin. Steps: [`docs/guides/supabase-setup.md`](docs/guides/supabase-setup.md).
-6. **Create the GitHub token** (below). Put it in `GITHUB_TOKEN`.
-7. **Deploy.** Select **Deploys** → **Trigger deploy** → **Deploy site**. Wait for the status **Published**.
-8. **Verify the console.** Open `https://<your-site>/agents/`, sign in, and check that the agent list appears.
+3. **Add the environment variables** (table below). Set the scope to **Functions** only, and mark the secrets as secret.
+4. **Create the Supabase project** and make yourself super admin. Steps: [`docs/guides/supabase-setup.md`](docs/guides/supabase-setup.md).
+5. **Create the GitHub token** (below). Put it in `GITHUB_TOKEN`.
+6. **Finish the go-live checklist** in [`docs/guides/deploy-and-rollback.md`](docs/guides/deploy-and-rollback.md#go-live-checklist). It pins the Content Security Policy to your Supabase project and sets any optional variables you need.
+7. **Check a Deploy Preview.** Run the checks in [`docs/guides/deploy-preview-checks.md`](docs/guides/deploy-preview-checks.md) on a Deploy Preview, not on your computer. Do not go live if a check fails.
+8. **Deploy.** Select **Deploys** → **Trigger deploy** → **Deploy site**. Wait for the status **Published**.
+9. **Verify the console.** Open `https://<your-site>/agents/`, sign in, and check that the agent list appears.
 
 ### Environment variables
 
@@ -93,6 +95,8 @@ Set these in **Netlify → Project configuration → Environment variables**. Us
 | `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase → Project Settings → API keys: the **anon** (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. Claude tokens allowed per day (UTC). Default `2000000`. |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Set it only if you use a Supabase custom domain, as the `https://` address. Leave it out otherwise. |
+| `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
 
@@ -133,6 +137,7 @@ Then fix the problem with a new commit. Details are in [`docs/guides/deploy-and-
 
 - Secrets live only in Netlify environment variables scoped to Functions. They never go in `netlify.toml`, in the build, in the client code, in a commit or in a log.
 - Agents only **propose** changes. Nothing is committed without the owner's Approve click. Approve checks every path against the allow-list again.
+- In v1 the allow-list covers library content only: `content/blog`, `content/articles`, `content/trainings` and `content/resources`. Agents cannot propose changes to site code, settings, the owner guides or the design docs.
 - The GitHub token reaches one repository only and has no Workflows permission.
 - `/agents/` accepts only users whose Supabase `app_metadata.role` is `super_admin`. Turn off public sign-ups in Supabase.
 - The Content Security Policy in `netlify.toml` limits where the browser can connect. Changes to it need a reviewed commit and security sign-off.
@@ -144,7 +149,8 @@ Then fix the problem with a new commit. Details are in [`docs/guides/deploy-and-
 |---|---|
 | [Owner guide](src/guide/guide.md) (also at `/guide/`) | Step-by-step setup in one place |
 | [Supabase setup](docs/guides/supabase-setup.md) | Creating the project, sign-in, super admin |
-| [Deploy and rollback](docs/guides/deploy-and-rollback.md) | Netlify, environment variables, GitHub token, verify, roll back |
+| [Deploy and rollback](docs/guides/deploy-and-rollback.md) | Netlify, environment variables, GitHub token, go-live checklist, verify, roll back |
+| [Deploy Preview checks](docs/guides/deploy-preview-checks.md) | Checks to run on a Deploy Preview before go-live |
 | [Local development](docs/guides/local-development.md) | Running and testing on your computer |
 | [Design docs index](docs/README.md) | Architecture, PWA, console, testing, accessibility |
 | [Decision records](docs/adr/) | Why things are the way they are |

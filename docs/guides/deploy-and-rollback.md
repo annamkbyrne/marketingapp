@@ -1,6 +1,6 @@
 # Deploy, verify and roll back
 
-Owner guide. Last checked: 2026-11-29.
+Owner guide. Last updated: 2026-11-30. The screens were not re-checked against the live dashboards for this update.
 
 This guide gets your own copy of The Solo Journal live on Netlify. It also covers the GitHub token, the Anthropic key, checks after a deploy, and how to go back to an earlier version.
 
@@ -67,6 +67,8 @@ For each variable:
 | `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. See [Supabase setup](supabase-setup.md), Part 2. |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase anon (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. The most Claude tokens the console may use in one UTC day. Leave it out to use `2000000`. |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Set it only if you use a Supabase custom domain, as the `https://` address. Leave it out otherwise. |
+| `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. Find your ID in [Supabase setup](supabase-setup.md), under "Optional: your user ID for CONSOLE_OWNER_IDS". |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
 
@@ -106,7 +108,20 @@ Use a fine-grained token that can reach only your repo. Do not use a classic tok
 
 Use a key for this site only. Do not reuse a key from another project.
 
+## Go-live checklist
+
+Do this before the live deploy in Part 6. Do the steps in order.
+
+1. Check the variables in Part 3. Each one has the **Functions** scope only. Check that none of `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL` or `GITHUB_API_URL` is set.
+2. If you use a Supabase custom domain, check that `SUPABASE_CUSTOM_DOMAIN` is set to that `https://` address. If you do not use one, check that it is not set.
+3. Ask Claude Code to pin the Content Security Policy to your Supabase project. It should change `connect-src` in `netlify.toml` from `https://*.supabase.co` to your exact project address, `https://<project-ref>.supabase.co`. If you use a custom domain, ask for that address too. The change goes in a pull request, so it gets a Deploy Preview.
+4. Do not edit `netlify.toml` in the Agent Console. Changes to it need a reviewed commit and security sign-off.
+5. Run the [Deploy Preview checks](deploy-preview-checks.md) on that pull request's Deploy Preview. Do not merge if a check fails.
+6. Merge the pull request only after every check passes. The merge starts the live deploy.
+
 ## Part 6: Deploy
+
+Start this part only when the go-live checklist is done.
 
 1. In Netlify, open **Deploys**.
 2. Select **Trigger deploy**, then **Deploy site**.
@@ -138,7 +153,7 @@ If a check fails, go to Part 9 (roll back) first, then find the cause.
 
 1. In `/agents/`, open a proposal and read the diff.
 2. Select **Approve**. Read the message that opens, then confirm.
-3. Wait for the message that says the commit is made.
+3. Wait for the message that says the commit is made. If the proposal stays on **Committing…**, see Troubleshooting below.
 4. In Netlify, open **Deploys**. A new deploy starts. Wait for **Published**. This takes about a minute.
 5. Run the checks in Part 7 for the changed page.
 
@@ -192,9 +207,12 @@ A build hook is a secret URL that starts a deploy when someone opens it. Use one
 | Approve says the site changed | Someone changed `main` after the proposal. Ask the agent to propose the change again. |
 | Approve says the GitHub token is not allowed | Check the token's repo access and its **Contents: Read and write** permission. Check it has not expired. |
 | The site shows an old version | Check the **Deploys** page. Make sure the latest deploy is **Published**. Then hard-refresh the page. |
+| The reply stops and a **Keep going** card appears | Select **Keep going**. The reply continues in the same chat. Each continuation uses part of the daily token budget. |
+| A proposal stays on **Committing…** | Reload the page. Open the repo on GitHub, then its recent commits on `main`. A commit that ends with `(approved in Agent Console)` means the change went through. Check **Deploys** in Netlify. If there is no such commit, ask the agent to propose the change again. |
 
 ## Related guides
 
+- [Deploy Preview checks](deploy-preview-checks.md)
 - [Supabase setup](supabase-setup.md)
 - [Local development](local-development.md)
 - [The owner guide](../../src/guide/guide.md), also at `/guide/`

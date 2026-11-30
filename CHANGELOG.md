@@ -19,13 +19,22 @@ First build of The Solo Journal. No version has been released yet.
   - Approve commits to `main`, and Netlify deploys the commit.
 - Owner guide at `/guide/`, with the step-by-step setup, and detailed guides in `docs/guides/`.
 - Project README with the repo layout, local development, tests and deploy steps.
-- Decision records for the static front end with Netlify Functions (ADR 0001), Supabase Auth for the console (ADR 0002) and the v1 build decisions (ADR 0003).
+- Decision records for the static front end with Netlify Functions (ADR 0001), Supabase Auth for the console (ADR 0002), the v1 build decisions (ADR 0003) and the Wave 3 console decisions (ADR 0004).
+- Owner guides: a go-live checklist, Deploy Preview checks, and the optional `SUPABASE_CUSTOM_DOMAIN` and `CONSOLE_OWNER_IDS` variables.
+- Owner guide notes on what to do when a reply shows **Keep going**, and when a proposal stays on **Committing…**.
+
+### Changed
+
+- Agents can propose changes only to library items: blogs, articles, trainings and resources in `content/`. They can no longer propose changes to the owner guides, the site code or the settings.
+- A long chat reply stops at a safe point and shows a **Keep going** card. Select it to continue in the same chat. Background jobs are deferred.
 
 ### Security
 
 - Console access needs the Supabase `super_admin` role in `app_metadata`. The role is checked on every request.
 - Agents can only propose changes to paths on the write allow-list. Approve checks every path again on the server.
-- Approve works on a stored proposal only. A proposal can be approved once.
+- Approve works on a stored proposal only. A proposal can be approved once. Approve and reject change a proposal's status only if it is still in the state they expect, so two clicks cannot both win.
+- Only one chat reply can stream per signed-in owner at a time. The daily token budget is checked before every model turn.
+- The test-only URL settings are ignored on production, and must never be set on Netlify.
 - The GitHub token reaches one repository only and has no Workflows permission.
 - Claude and GitHub keys live only in Netlify environment variables scoped to Functions.
 - Content Security Policy and security headers on every static page. Functions send their own no-store and security headers.

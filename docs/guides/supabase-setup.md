@@ -1,6 +1,6 @@
 # Supabase setup for the Agent Console
 
-Owner guide. Last checked: 2026-11-29.
+Owner guide. Last updated: 2026-11-30. The dashboard screens were not re-checked live for this update.
 
 Supabase does one job here: it checks who is signing in to the Agent Console at `/agents/`. It stores no site data. Do not create tables. You will not need a database password after setup.
 
@@ -70,6 +70,16 @@ The console accepts only users whose `app_metadata.role` is `super_admin`. You s
 6. Sign out of the console, then sign in again. This gives you a new sign-in token that carries the role.
 
 > **Do not** put the role in `user_metadata`, or set it in any file in this repo. Anyone who can edit their own profile can change `user_metadata`, so it does not count as a role.
+
+## Optional: your user ID for CONSOLE_OWNER_IDS
+
+Skip this part unless you want the console limited to specific user IDs. It adds a second check on top of the `super_admin` role.
+
+1. In Supabase, open **Authentication**, then **Users**. Select your owner user.
+2. Copy the user ID. It is a long code, like `1a2b3c4d-…`. Check the screen, because the label may differ.
+3. In Netlify, add `CONSOLE_OWNER_IDS` with the ID as its value. Set the scope to **Functions** only. Do not mark it secret.
+4. Deploy the site again. Netlify gives new variable values to the functions only on a new deploy.
+5. If you sign in and see "This account can't use Agents", the ID is wrong or has a typo. Fix the value, or delete the variable, then deploy again.
 
 ## Part 5: Turn off public sign-ups
 
@@ -164,11 +174,11 @@ Two-step sign-in (TOTP) is recommended in the threat model, but it is **not buil
 
 If the list does not appear, see Troubleshooting below.
 
-## Optional: pin the site's allowed connections to your project
+## Go-live step: pin the site's allowed connections to your project
 
-The site's Content Security Policy lets the browser connect to any Supabase project. You can make it allow only yours.
+The site's Content Security Policy currently lets the browser connect to any Supabase project (`https://*.supabase.co`). Before go-live, it must allow only your project. This is part of the go-live checklist in [deploy and rollback](deploy-and-rollback.md#go-live-checklist).
 
-1. Ask the agent team (Claude Code, in a reviewed commit) to change `connect-src` in `netlify.toml` from `https://*.supabase.co` to `https://<project-ref>.supabase.co`.
+1. Ask Claude Code, in a pull request, to change `connect-src` in `netlify.toml` to `https://<project-ref>.supabase.co`.
 2. Do not edit `netlify.toml` in the Agent Console. Changes to it need a reviewed commit and security sign-off.
 
 ## Troubleshooting
