@@ -54,7 +54,7 @@ Screens change over time. If a button name differs, look for the closest match i
 9. Open **Authentication**, then **Sign In / Providers**. Turn off **Allow new users to sign up**.
 10. Open **Authentication**, then **URL Configuration**. Set **Site URL** to your Netlify site address.
 11. Add `https://your-site.netlify.app/agents/` under **Redirect URLs**, using your own site address.
-12. Optional. Only if you use a Supabase custom domain, follow the custom domain section of the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). Otherwise, leave `SUPABASE_CUSTOM_DOMAIN` out.
+12. Optional. Only if you use a Supabase custom domain, follow the custom domain section of the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). Keep `SUPABASE_URL` as the Project URL, and put your custom domain in `SUPABASE_CUSTOM_DOMAIN`. Otherwise, leave `SUPABASE_CUSTOM_DOMAIN` out.
 13. Optional. To limit the console to your own user, add `CONSOLE_OWNER_IDS` in Netlify, with your Supabase user ID. Leave it out otherwise.
 
 The full steps, including Google sign-in and the user ID, are in the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md).

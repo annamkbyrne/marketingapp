@@ -25,9 +25,9 @@ I could not reach supabase.com on 2026-11-29, and I did not re-check it in this 
 | A7 | The dashboard has "Allow new users to sign up" (off blocks new email and OAuth sign-ups), "Confirm email", Site URL, a Redirect URLs allow-list, JWT expiry, refresh-token rotation with reuse detection, auth rate limits and TOTP MFA. | Section 4 tells the owner what to set. | supabase.com/docs/guides/auth (General settings, URL configuration, Rate limits, MFA) |
 | A8 | Supabase links identities with the same **verified** email to one user (automatic identity linking). | Email + password and Google for the owner's address are probably one user with one `app_metadata`. If not, the owner sets the role on both. | supabase.com/docs/guides/auth/auth-identity-linking |
 | A9 | The anon key (legacy JWT) or the new publishable key (`sb_publishable_…`) is safe to expose, **provided** no table in an exposed schema is readable without RLS. | We expose it on purpose via `/api/config`. | supabase.com/docs/guides/api/api-keys |
-| A10 | The Google provider's authorized redirect URI in Google Cloud is `https://<project-ref>.supabase.co/auth/v1/callback`. With a Supabase custom domain it may be the custom domain's `/auth/v1/callback` instead. | Google OAuth setup. | supabase.com/docs/guides/auth/social-login/auth-google and the custom-domain guide |
+| A10 | The Google provider's authorized redirect URI in Google Cloud is `https://<project-ref>.supabase.co/auth/v1/callback`. **With a custom domain: both** that one and `https://<custom-domain>/auth/v1/callback` (stated in Supabase's custom-domain guide, read by Atlas 2026-11-30). | Google OAuth setup. | supabase.com/docs/guides/auth/social-login/auth-google; supabase.com/docs/guides/platform/custom-domains |
 | A11 | The Auth server rate-limits `/auth/v1/user` and token endpoints. Netlify functions share egress IPs. | A flood of junk tokens through our functions could use up our quota (see T13). | supabase.com/docs/guides/auth/rate-limits |
-| A12 | After a Supabase custom domain is activated, tokens carry `iss` = `<custom domain>/auth/v1` (or keep the project URL), and the project URL keeps working alongside the custom domain. | Decides which issuer the pre-filter must accept (§3.1 step 3). A mismatch shows as 401 with `bad_token_iss`. | Supabase custom-domain docs, plus a real sign-in at go-live (§3.11) |
+| A12 | **Partly verified (Atlas, Supabase custom-domains guide, "Updated Nov 25, 2026", read 2026-11-30):** the project domain "remains active" and "continues to work" alongside the custom domain, and Auth "will use the custom domain immediately once activated" for OAuth callbacks. **Still unverified:** which `iss` tokens carry. The guide's MCP note ("the project Auth issuer, not the custom domain") suggests the project issuer. | Decides which issuer the pre-filter must accept. We accept both (§3.1 step 3), so either answer works. A mismatch shows as 401 `bad_token_iss`. | Decode a real token on the Deploy Preview and after any custom-domain change (§3.11) |
 
 Platform items I could not verify from my folder. They were called N1–N3 in the Wave 1 draft. They are renamed P1–P3 so they don't collide with review findings N1–N4.
 
@@ -58,7 +58,7 @@ Platform items I could not verify from my folder. They were called N1–N3 in th
 
 The last arrow is the loop that matters: an approved change ships to the **same origin** that holds the console token.
 
-With a Supabase custom domain (docs/03, "Supabase custom domain"), boundary 3 is reached through the owner's own DNS name. The owner's DNS and registrar account then become part of the auth trust base (see §3.5 rule 4 and the review note in §6).
+With a Supabase custom domain, the **functions still reach boundary 3 only through the project URL** (`SUPABASE_URL`, always `https://<project-ref>.supabase.co`; Atlas, 2026-11-30). If the browser is given the custom domain, the owner's DNS is in the trust path for sign-in (phishing risk), but not for the server-side `getUser` check (§3.5 rule 4, §6).
 
 ## 2. Threat table (delta to §4.4)
 
@@ -81,7 +81,7 @@ Severity is the risk if the control is missing: **High** means it leaks secrets,
 | T13 | **Auth-server exhaustion (DoS of the owner).** Junk bearer tokens make every request call `getUser`. All calls leave from Netlify IPs, so we could hit Supabase's rate limit for our project [A11] and lock the owner out. | D | Low–Med | Cheap pre-checks before the network call (§3.1 steps 2–3): header shape, length, unverified `exp` in the future, unverified `iss` in the accepted set. **These checks only reject; they never accept.** They **always run**, in every context. 5 s timeout on `getUser`. Netlify rate limits on the two costly endpoints. | Quinn |
 | T14 | **Approve tampering or replay.** The browser sends edited content with Approve, double-clicks, races two tabs, approves an old proposal after `main` moved, or retries after a GitHub error whose outcome is unknown. | T | High | Approve takes the **id only** and ignores the body. Status must be `pending`; the move to `committing` is a compare-and-swap on the Blobs etag. Re-run the allow-list on the stored files. Check `baseSha` per file. `PATCH ref force:false`. A transient GitHub error may put the record back to `pending` only under the rules in §3.4 (S2 ref check, `approve_reset_pending` log, S3 stale `committing` recovery). Record `decidedBy: user.id` and `decidedAt`. Proposal ids are `p_` + 22 base64url characters (128 random bits) (§3.4). | Quinn |
 | T15 | **GitHub token scope.** The token leaks or the allow-list has a bug. Contents: write can still write `netlify/`, `.claude/` and `package.json`. Only our allow-list stops that. | E | High | Unchanged: fine-grained PAT, one repo, Contents read/write plus Metadata, **no Workflows**, 90-day expiry. Optional: a GitHub ruleset restricting file paths on `main` for the token's actor [A, GitHub feature availability unverified]. Rotation runbook in §3.10. | Owner, Rook |
-| T16 | **Mock base-URL overrides abused in production.** `ANTHROPIC_BASE_URL`, `GITHUB_API_URL` or a mock `SUPABASE_URL` is left set, or set by mistake, in production. Then: the **real** API key or GitHub token goes to that host; or `getUser` asks an attacker-run "Supabase" that says yes to every token (full auth bypass). Note that `new Anthropic()` reads `ANTHROPIC_BASE_URL` from the environment **on its own**, so ignoring it in our code is not enough. | S, I, E | High | §3.5: overrides are honored only when `ALLOW_TEST_OVERRIDES === "1"` **and** the deploy context is not `production`. The Anthropic client always gets an explicit `baseURL`. `SUPABASE_URL` must match the production pattern or equal a valid `SUPABASE_CUSTOM_DOMAIN`. A misconfigured production fails closed (503) and logs `config_invalid` without the value. Overrides never switch off a security check (the token pre-filter always runs). | Quinn, Nico |
+| T16 | **Mock base-URL overrides abused in production.** `ANTHROPIC_BASE_URL`, `GITHUB_API_URL` or a mock `SUPABASE_URL` is left set, or set by mistake, in production. Then: the **real** API key or GitHub token goes to that host; or `getUser` asks an attacker-run "Supabase" that says yes to every token (full auth bypass). Note that `new Anthropic()` reads `ANTHROPIC_BASE_URL` from the environment **on its own**, so ignoring it in our code is not enough. | S, I, E | High | §3.5: overrides are honored only when `ALLOW_TEST_OVERRIDES === "1"` **and** the deploy context is not `production`. The Anthropic client always gets an explicit `baseURL`. `SUPABASE_URL` must match the `*.supabase.co` project pattern (never a custom domain). A misconfigured production fails closed (503) and logs `config_invalid` without the value. Overrides never switch off a security check (the token pre-filter always runs). | Quinn, Nico |
 | T17 | **Clickjacking of Approve.** | T | Med | `frame-ancestors 'none'` and `X-Frame-Options: DENY` on all pages; functions send `frame-ancestors 'none'` too. Approve needs a deliberate click on a visible button, with no auto-approve from a URL. | Nico |
 | T18 | **Repudiation.** "I didn't approve that." | R | Low | Log and store `decidedBy` (user id) and `requestId` with the commit SHA. The commit message names the agent and proposal id (not the email: the repo may be public). | Quinn |
 | T19 | **Information disclosure in errors.** Supabase error bodies, stack traces or upstream status details reach the client. | I | Low | Generic JSON errors with fixed messages (§3.3). Details go to logs only, without secrets. | Quinn |
@@ -106,10 +106,10 @@ Steps, in this order. Each failure logs the `reason` shown (§3.9).
 2. Shape check (T13): it must match `^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$` and the token must be ≤ 4096 chars. If not → **401**, reason `bad_token`.
 3. **Pre-filter only.** Base64url-decode the payload without verifying it.
    - If it isn't a JSON object, or `exp` isn't a number, or `exp` ≤ now → **401**, reason `bad_token`.
-   - `iss` must equal one of the **accepted issuers**: `${SUPABASE_URL}/auth/v1`, or, when `SUPABASE_CUSTOM_DOMAIN` is set and valid (§3.5 rule 4), `${SUPABASE_CUSTOM_DOMAIN}/auth/v1`. Compare as exact strings, after the trailing-slash trim that `config.ts` already applies to both variables. Otherwise → **401**, reason **`bad_token_iss`** (a separate reason, so an issuer mismatch after a custom-domain change is easy to spot in V1 and the go-live check).
+   - `iss` must equal one of the **accepted issuers**: `${SUPABASE_URL}/auth/v1` (the project issuer, since `SUPABASE_URL` is always the project URL), or, when `SUPABASE_CUSTOM_DOMAIN` is set and valid (§3.5 rule 4), `${SUPABASE_CUSTOM_DOMAIN}/auth/v1`. Both are accepted because Supabase's docs don't say which issuer tokens carry after a custom domain is activated (A12). Compare as exact strings, after the trailing-slash trim that `config.ts` already applies to both variables. Otherwise → **401**, reason **`bad_token_iss`** (a separate reason, so an issuer mismatch after a custom-domain change is easy to spot in V1 and the go-live check).
    - **This step always runs**: in production, on Deploy Previews, locally, and when `ALLOW_TEST_OVERRIDES=1`. No context or flag skips it. The local and test Supabase mocks must issue JWT-shaped tokens (three base64url parts) whose payload has a future `exp` and `iss = <mock SUPABASE_URL>/auth/v1`. The signature part can be junk, because the mock's `/auth/v1/user` decides. Why: a skip branch keyed on the override flag is one more thing that turns into a bypass if T16's controls fail, and it means the tests never exercise the production path.
    - Nothing from this payload is used after this step.
-4. `const { data, error } = await supabase.auth.getUser(token)`. Use `createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch } })` with a `fetch` wrapped in a **5 s** `AbortSignal.timeout`. `getUser` always goes to `SUPABASE_URL`, never to `SUPABASE_CUSTOM_DOMAIN` on its own.
+4. `const { data, error } = await supabase.auth.getUser(token)`. Use `createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch } })` with a `fetch` wrapped in a **5 s** `AbortSignal.timeout`. `getUser` always goes to `SUPABASE_URL`, which is always the project URL. It never goes to `SUPABASE_CUSTOM_DOMAIN`.
    - Network error, timeout, 5xx or `AuthRetryableFetchError` → **503** `auth_unavailable` (fail closed), reason `auth_unavailable`.
    - `error` or no `data.user` → **401** `unauthorized`, reason `bad_token`.
 5. `data.user.app_metadata?.role === "super_admin"` (strict `===` on a string). Otherwise → **403** `forbidden`, reason `not_super_admin`. If `CONSOLE_OWNER_IDS` is set, `data.user.id` must be in it. Otherwise → **403** `forbidden`, reason `not_super_admin`.
@@ -190,10 +190,10 @@ Rules:
 1. `ANTHROPIC_BASE_URL` and `GITHUB_API_URL` are honored **only** when `overridesAllowed()`. Otherwise the code uses the fixed production URLs above. If an override variable is set while not allowed, log `override_ignored` with the variable **name** only, and carry on with the production URL.
 2. An honored override must parse as a URL with either `https:`, or `http:` and host `localhost`, `127.0.0.1` or `[::1]`, with no userinfo. Anything else → `ConfigError` at startup (tests catch it).
 3. **Always** pass `baseURL` explicitly: `new Anthropic({ apiKey, baseURL: cfg.anthropic.baseURL })`. The SDK reads `ANTHROPIC_BASE_URL` from the environment on its own, so the implicit constructor `new Anthropic()` from the §4.2 sketch is **not allowed**.
-4. `SUPABASE_URL` is real config, not an override. Outside `overridesAllowed()` it must either match `^https://[a-z0-9-]{1,63}\.supabase\.co$` (as shipped) or equal `SUPABASE_CUSTOM_DOMAIN` exactly. Otherwise **503** `not_configured` on every auth-requiring endpoint and on `/api/config` (fail closed), and log `config_invalid` (name only).
-   - `SUPABASE_CUSTOM_DOMAIN` is optional. When set, it must be an `https:` **origin** with nothing else: no path, query, fragment or userinfo (`new URL(v).origin === v` after the trailing-slash trim). If it is set but not valid, treat it as unset for both uses (the `SUPABASE_URL` match and the accepted issuer), and log `config_invalid` with the name `SUPABASE_CUSTOM_DOMAIN`.
-   - It has exactly two uses: it permits a matching non-`*.supabase.co` `SUPABASE_URL`, and it adds `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` as an accepted token issuer (§3.1 step 3). It is never called on its own. Because the issuer pre-filter can only reject, a second accepted issuer can't let anyone in. `getUser` against `SUPABASE_URL` stays the only gate.
-   - Requiring the custom domain in two variables guards against a bad paste. It is not a control against an attacker: anyone who can set one Netlify env var can set both, and can do worse.
+4. `SUPABASE_URL` is real config, not an override. **Decision (Atlas, 2026-11-30, from Supabase's custom-domains guide): `SUPABASE_URL` is always the project URL**, even when a custom domain is in use. Outside `overridesAllowed()` it must match `^https://[a-z0-9-]{1,63}\.supabase\.co$`. Anything else, a custom domain included, → **503** `not_configured` on every auth-requiring endpoint and on `/api/config` (fail closed), and log `config_invalid` (name only). Quinn is changing `config.ts` to drop the old "or equal `SUPABASE_CUSTOM_DOMAIN`" branch.
+   - `SUPABASE_CUSTOM_DOMAIN` is optional. When set, it must be an `https:` **origin** with nothing else: no path, query, fragment or userinfo (`new URL(v).origin === v` after the trailing-slash trim). If it is set but not valid, treat it as unset, and log `config_invalid` with the name `SUPABASE_CUSTOM_DOMAIN`.
+   - Its security-relevant use is one thing only: it adds `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` as an accepted token issuer (§3.1 step 3). It is **never** used for `getUser`. Because the issuer pre-filter can only reject, a second accepted issuer can't let anyone in. `getUser` against the project URL stays the only gate. If the browser's supabase-js is given the custom domain for sign-in (Arlo/Quinn's call in `/api/config`), that is a UX choice, and `connect-src` must list it (§3.6).
+   - Why I agree: the server-side identity check never depends on the owner's DNS. A hijacked custom-domain CNAME could at worst phish the owner's sign-in. It could not answer `getUser` and fake a super_admin. This removes the note I raised against the earlier "`SUPABASE_URL` = custom domain" form (§6).
 5. **[Nico]** `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL` and `GITHUB_API_URL` are **never** set in the Netlify UI for any context. They are set only by the test runner and local dev (`.env.test` / the mock scripts, which must not hold real secrets).
 6. Overrides only change upstream hosts. They **never** switch off a security check. In particular, the token pre-filter (§3.1 step 3) runs with overrides on.
 7. Tests pass dummy keys (`sk-ant-test-…` is fine in tests, never a real key) to mock servers.
@@ -294,7 +294,7 @@ Log (structured JSON, one line per request, allow-listed keys only, as in `_lib/
 | `GITHUB_TOKEN` | yes | Functions only | fine-grained, §4.4 table, 90-day expiry |
 | `INTERNAL_JOB_SECRET` | yes | Functions only | 32 random bytes; only when background jobs are built (deferred) |
 | `GITHUB_REPO`, `GITHUB_BRANCH` | no | Functions only | `GITHUB_BRANCH` = `main` in production. For the Deploy Preview context, set a throwaway branch (T20) |
-| `SUPABASE_URL` | no | Functions only | validated per §3.5 rule 4 |
+| `SUPABASE_URL` | no | Functions only | always the project URL `https://<project-ref>.supabase.co`, even with a custom domain (§3.5 rule 4) |
 | `SUPABASE_ANON_KEY` | no (public by design) | Functions only | served by `/api/config`; keep it out of the build env to keep the build clean |
 | `DAILY_TOKEN_BUDGET`, `CONSOLE_OWNER_IDS` (optional), `SUPABASE_CUSTOM_DOMAIN` (optional, https origin only) | no | Functions only | |
 | `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL`, `GITHUB_API_URL` | n/a | **never set on Netlify** | test runner and local dev only |
@@ -323,7 +323,7 @@ Some controls can only be proven on Netlify itself: deploy context, real Supabas
 
 Required before V3/V4 (T20): set `GITHUB_BRANCH` for the Deploy Preview context to a throwaway branch. Otherwise the "test" commit lands on `main`. The guide currently says the commit goes to "the preview's branch". That is only true if this is configured (routed to Nico).
 
-After **any** custom-domain change (§3.5 rule 4, A12), repeat V1 password sign-in on production, and Google sign-in if it's used. A `bad_token_iss` there means the issuer assumption is wrong. Switch to the fallback setup in docs/03 (`SUPABASE_URL` = project URL, `SUPABASE_CUSTOM_DOMAIN` set).
+After **any** custom-domain change (§3.5 rule 4, A12), repeat V1 password sign-in on production, and Google sign-in if it's used. Decode one real access token (in the browser, never pasted anywhere) and record its `iss`, which settles A12. A `bad_token_iss` means tokens carry an issuer that is neither the project URL nor `SUPABASE_CUSTOM_DOMAIN`. Check that `SUPABASE_CUSTOM_DOMAIN` is exactly the activated domain.
 
 ## 4. Supabase dashboard settings the owner must set [A7, all to verify]
 
@@ -342,13 +342,13 @@ Do them in this order:
 3. If Google sign-in creates a **separate** user (no auto-linking, A8), run the same SQL for that user's id, or leave it without the role (it then gets a 403).
 4. **Turn off "Allow new users to sign up"** (Authentication → Sign In / Providers → User Signups). Keep **Confirm email** on.
 5. **URL configuration:** Site URL = `https://<prod-domain>`. Redirect URLs = exactly `https://<prod-domain>/agents/` (plus `https://<site>.netlify.app/agents/` only if the owner signs in there). **No wildcards and no Deploy Preview URLs** (§3.11). For local development, use a **separate** Supabase project with `http://localhost:4321/agents/`.
-6. **Google provider:** in Google Cloud, create an OAuth client (Web). Its authorized redirect URI is only the Supabase callback: `https://<project-ref>.supabase.co/auth/v1/callback` [A10], or the custom domain's callback if Supabase's custom-domain docs say so. Paste the client id and secret into Supabase (they stay in Supabase, never in our repo or Netlify).
+6. **Google provider:** in Google Cloud, create an OAuth client (Web). Its authorized redirect URIs are only the Supabase callbacks: `https://<project-ref>.supabase.co/auth/v1/callback` [A10], and, with a custom domain, **also** `https://<custom-domain>/auth/v1/callback` (both, per Supabase's custom-domain guide). Paste the client id and secret into Supabase (they stay in Supabase, never in our repo or Netlify).
 7. **JWT expiry:** 900 s (15 min) [A4]. **Refresh token rotation** on, with reuse detection.
 8. **MFA:** enable TOTP and enroll the owner (recommended). If enrolled, ask Quinn to also require `aal === "aal2"` (read from the JWT **after** `getUser` succeeded) as a follow-up.
 9. **Data API:** no tables in `public`, or RLS enabled on every table with no anon policies [A9]. Check the Security Advisor shows no "RLS disabled" warnings.
 10. **Auth rate limits:** keep the defaults or lower the sign-in limits [A11]. Turn on leaked-password protection if the plan offers it [A].
-11. Copy the **Project URL** (or the custom domain, per docs/03) and the **anon/publishable key** into Netlify env vars (§3.10). Never copy the service role or secret key anywhere.
-12. **Custom domain only:** turn on MFA and a registrar lock at the domain registrar, and keep the Supabase CNAME under the owner's control. The functions' `getUser` then goes through that DNS name (§6, custom-domain review).
+11. Copy the **Project URL** (always the project URL, even with a custom domain) and the **anon/publishable key** into Netlify env vars (§3.10). Never copy the service role or secret key anywhere.
+12. **Custom domain only:** turn on MFA and a registrar lock at the domain registrar, and keep the Supabase CNAME under the owner's control. A hijacked CNAME could phish the owner's sign-in. It can't fake the functions' `getUser`, which uses the project URL. Recommended, not a sign-off condition.
 
 ## 5. Security tests Tess (QA) and Quinn must have
 
@@ -361,8 +361,8 @@ Mock Supabase (`SUPABASE_URL` → a local mock under `ALLOW_TEST_OVERRIDES=1`), 
 4. Issuer pre-filter, no Supabase call on any reject:
    - a. `iss` of another project → 401, reason **`bad_token_iss`**.
    - b. `SUPABASE_CUSTOM_DOMAIN` unset, `iss = https://auth.example.com/auth/v1` → 401 `bad_token_iss`.
-   - c. `SUPABASE_CUSTOM_DOMAIN=https://auth.example.com` with `SUPABASE_URL` = the project URL (fallback setup): `iss` = either `<project>/auth/v1` or `https://auth.example.com/auth/v1` → passes the pre-filter, and the mock `getUser` is called.
-   - d. Recommended setup (both variables `https://auth.example.com`): `iss = https://auth.example.com/auth/v1` → passes; `iss = https://auth.example.com/auth/v1/` (trailing slash) or `https://auth.example.com` (no path) → 401 `bad_token_iss`.
+   - c. `SUPABASE_URL` = the project URL and `SUPABASE_CUSTOM_DOMAIN=https://auth.example.com`: `iss` = either `<project>/auth/v1` or `https://auth.example.com/auth/v1` → passes the pre-filter, and the mock `getUser` is called **on the project URL** (assert the host).
+   - d. Same setup: `iss = https://auth.example.com/auth/v1/` (trailing slash) or `https://auth.example.com` (no path) → 401 `bad_token_iss`.
    - e. `SUPABASE_CUSTOM_DOMAIN=https://auth.example.com/path` or `http://auth.example.com` → ignored (`config_invalid` logged, name only), and its issuer is not accepted.
    - f. With `ALLOW_TEST_OVERRIDES=1`, a plain token `test-super-admin` → 401 `bad_token`. The pre-filter always runs.
 5. A mock `getUser` error (invalid signature) → 401.
@@ -413,7 +413,7 @@ Mock Supabase (`SUPABASE_URL` → a local mock under `ALLOW_TEST_OVERRIDES=1`), 
 33. `ANTHROPIC_BASE_URL=http://evil.example`, `ALLOW_TEST_OVERRIDES` unset → the Anthropic client's `baseURL` is `https://api.anthropic.com`, and `override_ignored` is logged without the value.
 34. `ALLOW_TEST_OVERRIDES=1` with deploy context `production` (either `CONTEXT` or `context.deploy.context`) → overrides ignored.
 35. `ALLOW_TEST_OVERRIDES=1`, non-production, override `http://example.com` → startup error. `http://127.0.0.1:port` → accepted.
-36. `SUPABASE_URL=https://evil.example` without overrides, and `SUPABASE_URL=https://auth.example.com` with a different `SUPABASE_CUSTOM_DOMAIN` → 503 `not_configured` on `/api/config` and on every console endpoint.
+36. `SUPABASE_URL=https://evil.example` without overrides, and `SUPABASE_URL=https://auth.example.com` **with `SUPABASE_CUSTOM_DOMAIN=https://auth.example.com` (equal)** → 503 `not_configured` on `/api/config` and on every console endpoint. `SUPABASE_URL` is never allowed to be a custom domain.
 37. A static check (grep in CI): no `new Anthropic()` without `baseURL`, no `user_metadata` in `netlify/functions/**` auth code, no `service_role` / `sb_secret_` anywhere, and no `overridesAllowed` condition around the token pre-filter call.
 
 **Headers and secrets**
@@ -444,26 +444,26 @@ Status as of 2026-11-30.
 | **Blocking** | Allow-list named `src/pages/console/`, but the console is at `/agents/` | An agent rewrites the console page (and the Approve button). | All of `src/` denied (§3.8). | Done. |
 | **Blocking** | Console styling | `src/styles/*.css` was console-writable. An approved CSS change could hide diff lines from the owner. | No CSS writable (§3.8). | Done. |
 | **Should fix (S1)** | `WRITE_ALLOW` `docs/guides/*.md` | An injected agent edits a security runbook (Supabase setup, rollback) so the owner weakens their own setup. | Content-only allow-list; deny `^docs\/guides\/` (§3.8). | Accepted; Quinn implementing. |
-| Should fix | Token pre-filter skipped under overrides; issuer accepted only from `SUPABASE_URL` | A skip branch is a latent bypass of the cheap filter if T16 fails, and tests never run the production path. A custom domain breaks sign-in with an opaque `bad_token`. | §3.1 step 3: always run; accept the custom-domain issuer; log `bad_token_iss`. | Accepted; Quinn implementing. Mocks must issue JWT-shaped tokens. |
+| Should fix | Token pre-filter skipped under overrides; issuer accepted only from `SUPABASE_URL` | A skip branch is a latent bypass of the cheap filter if T16 fails, and tests never run the production path. A custom-domain issuer would fail with an opaque `bad_token`. | §3.1 step 3: always run; accept the custom-domain issuer; log `bad_token_iss`. | Accepted; Quinn implementing. Mocks must issue JWT-shaped tokens. |
 | Should fix (S2/S3) | Approve reset to `pending` on transient errors; `committing` stuck after a crash | A landed commit shown as `pending` invites a confusing retry. A stuck record blocks the owner. | §3.4: S2 ref check, `approve_reset_pending` log, S3 stale recovery. | S2 shipped in `github.ts`; log and S3 with Quinn. |
 | Should fix | `connect-src https://*.supabase.co` | An XSS sends data to any Supabase project. | Pin at go-live (§3.6). | Go-live checklist item. |
 | Should fix | `agent-chat` rate limit 20/min | More than $50/min of Opus cost with one stolen token. | 6/min, budget per turn (§3.7). | Check with Nico. |
 | Should fix (T20) | `GITHUB_BRANCH=main` in every context | V3/V4 on a Deploy Preview commit to `main` and redeploy the live site. | Preview-context `GITHUB_BRANCH` = throwaway branch (§3.11). | New; routed to Nico. |
 | Note | Token in `localStorage` | XSS means console takeover. Accepted with a strict CSP and short JWT expiry. An HttpOnly-cookie backend would need a session function and the CSRF design again; not worth it in v1. | Revisit if any third-party script is ever added. | Accepted. |
 
-**Review of Arlo's custom-domain guidance (docs/03-architecture.md, "Supabase custom domain"), 2026-11-30: I agree, with two corrections and one note.**
+**Review of the custom-domain guidance (docs/03-architecture.md, "Supabase custom domain"), 2026-11-30.**
 
-Agreed:
-- **Recommended form.** `SUPABASE_URL` = the custom domain, with `SUPABASE_CUSTOM_DOMAIN` set to the same value. The browser and `getUser` use one origin, and the two-variable match guards against a bad paste (§3.5 rule 4).
-- **Fallback form.** `SUPABASE_URL` = the project URL, with `SUPABASE_CUSTOM_DOMAIN` set. It is safe, because `getUser` still goes to the project URL and the second issuer can only widen what the reject-only pre-filter lets through to `getUser`.
-- **Both origins in `connect-src`.** The project origin is the same trust domain, so keeping it costs nothing.
-- **Marking A12 unverified.** Right.
+Arlo's draft recommended `SUPABASE_URL` = the custom domain. Atlas has since decided, from Supabase's custom-domains guide, that **`SUPABASE_URL` is always the project URL** and `SUPABASE_CUSTOM_DOMAIN` stays optional. The pre-filter accepts either issuer. **I agree with Atlas's decision and prefer it to the earlier form.** Reasons:
+- **Supabase says it works.** The guide says the project domain "remains active" and "continues to work", so nothing breaks by keeping it.
+- **No DNS in the auth gate.** `getUser`, the only real gate, never depends on the owner's DNS. Under the earlier form, someone who hijacked the CNAME could have answered `getUser` with "super_admin" for any token. That was the note I was going to raise. It is now gone.
+- **A12 doesn't block us.** Accepting both issuers covers either answer to the open question. The reject-only pre-filter can't grant access, so the wider issuer set costs nothing in security.
+- **Simpler config validation.** It's one strict pattern, and there is no two-variable equality rule to get wrong.
 
-Corrections, for Arlo:
-1. docs/03 says an issuer mismatch "shows up as 401 with log reason `bad_token`". With this ruling it is **`bad_token_iss`**. Update the text once Quinn's change lands.
-2. `docs/design/api.md`, owner check step 4, says the pre-filter is "Skipped only when test overrides are allowed". That contradicts §3.1 step 3: it **always runs**. Update it, and update the "before that change" note in docs/03.
-
-Note, not an objection: with the recommended form, the auth check goes through the owner's DNS name. Someone who hijacks that CNAME (through a registrar account takeover) can get a valid certificate and answer `getUser` with "super_admin" for any token. That is full console access, limited by the allow-list and the owner's Approve click. With `*.supabase.co`, that trust sits with Supabase. I accept this for v1, on condition that §4 step 12 is done (registrar MFA and lock). If the owner wants to remove the risk, a later change can add a server-side-only `SUPABASE_AUTH_CHECK_URL` (the project URL) for `getUser`, so the custom domain is used only for the browser. That needs a new variable and my sign-off, so it isn't done now.
+For Arlo, so docs/03 and api.md match:
+1. Remove the "recommended form" (`SUPABASE_URL` = custom domain), the "set twice" rationale, and the fallback/recommended table. `SUPABASE_URL` is always `https://<project-ref>.supabase.co`.
+2. Say an issuer mismatch logs **`bad_token_iss`**, not `bad_token`.
+3. In `docs/design/api.md` owner-check step 2, drop "or exactly `SUPABASE_CUSTOM_DOMAIN`". In step 4, drop "Skipped only when test overrides are allowed": the pre-filter **always runs** (§3.1 step 3).
+4. Keep both origins in `connect-src` when a custom domain is used. The Google client lists **both** callback URIs.
 
 ## Sources
 
@@ -471,7 +471,7 @@ Note, not an objection: with the recommended form, the auth check goes through t
 - `knowledge/netlify-engineer/docs/netlify-headers-edge-functions-deploys.md` (headers don't apply to functions; `context.requestId`, `context.site.url`).
 - Repo, read 2026-11-30: `netlify.toml` (CSP and headers), `netlify/functions/_lib/{config,http,blobs,schemas,allowlist,github}.ts`, `netlify/functions/proposal-approve.mts`.
 - `docs/03-architecture.md` ("Supabase custom domain"), `docs/design/api.md`, `docs/adr/0004-wave-3-console-decisions.md`, `docs/04-agent-console.md` §4.2–4.4, `docs/guides/deploy-preview-checks.md` (Nico).
-- Supabase docs: **not reached** on 2026-11-29 and not re-checked on 2026-11-30. See the assumptions table A1–A12 for the pages to check.
+- Supabase docs: **not reached by me** on 2026-11-29 or 2026-11-30. Exception: the custom-domains guide (supabase.com/docs/guides/platform/custom-domains, "Updated Nov 25, 2026"), quoted in Atlas's evidence note of 2026-11-30, which I read. A1–A9 and A11 are still unverified. The repo has no `knowledge/` notes for Supabase yet.
 
 ## Changelog
 
@@ -484,4 +484,5 @@ Note, not an objection: with the recommended form, the auth check goes through t
   - New §3.11 (V1–V4), T20 and A12. N1–N3 renamed P1–P3.
   - §5: tests 4, 22, 23, 24a–c, 25, 29, 36–39 updated.
   - §6: findings status and the review of Arlo's custom-domain section.
+  - Later the same day: Atlas's decision from Supabase's custom-domains guide. `SUPABASE_URL` is always the project URL, `SUPABASE_CUSTOM_DOMAIN` only adds an accepted issuer, and the pre-filter accepts either issuer. Recorded in §1, §3.1, §3.5 rule 4, §3.10, §3.11, §4 steps 6, 11 and 12, A10, A12, tests 4 and 36, and §6. Rook agrees.
 - 2026-11-29 (Wave 1, Rook): first version.

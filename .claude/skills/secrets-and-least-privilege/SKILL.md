@@ -8,7 +8,7 @@ metadata:
 ---
 # Secrets and least privilege
 
-- Secrets live only in Netlify env vars with **Functions** scope, marked secret: `ANTHROPIC_API_KEY`, `GITHUB_TOKEN`, `ADMIN_PASSWORD_HASH`, `MEMBER_PASSWORD_HASH`, `SESSION_SECRET`, `INTERNAL_JOB_SECRET`. Never Builds scope (build runs repo code agents can propose).
+- Secrets live only in Netlify env vars with **Functions** scope, marked secret: `ANTHROPIC_API_KEY` and `GITHUB_TOKEN`. `SUPABASE_URL` and `SUPABASE_ANON_KEY` are public by design (served to the browser by `/api/config`) but also stay Functions-scoped. No Supabase service role key anywhere. Never Builds scope (build runs repo code agents can propose).
 - Never in client code, `netlify.toml`, commits, logs, error messages or chat.
 - GitHub token: fine-grained, one repo, Contents only, 90-day expiry, no Workflows.
 - Anthropic: dedicated key in its own workspace with a spend limit.

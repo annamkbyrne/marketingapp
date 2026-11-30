@@ -27,7 +27,8 @@ First build of The Solo Journal. No version has been released yet.
 
 - Agents can propose changes only to library items: blogs, articles, trainings and resources in `content/`. They can no longer propose changes to the owner guides, the site code or the settings.
 - A long chat reply stops at a safe point and shows a **Keep going** card. Select it to continue in the same chat. Background jobs are deferred.
-- Owner guides: `SUPABASE_URL` is the Project URL by default. A new optional section in the Supabase setup guide covers a Supabase custom domain, in a recommended setup and a fallback setup. The Content Security Policy step now says to allow the custom domain too.
+- Owner guides: `SUPABASE_URL` is always the Supabase Project URL, even with a custom domain. A Supabase custom domain goes in `SUPABASE_CUSTOM_DOMAIN`. The Supabase setup guide has one optional section for it, with the Google callback and Content Security Policy steps.
+- The console accepts only `https://<project-ref>.supabase.co` as `SUPABASE_URL`. A wrong value shows "not configured".
 
 ### Fixed
 

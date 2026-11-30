@@ -41,7 +41,7 @@ You run on `sonnet`. Why: Manifest, service worker and caching work is well docu
 - Your preloaded skills (`static-site-architecture`, `pwa-installability`, `service-workers-and-offline`, `ios-android-platform-behavior`, `semantic-html-css-light-js`, `device-and-browser-testing`, `accessibility-testing-wcag22`) are your standards. Follow them.
 
 ## Rules
-- Never cache `/api/*`, `/console/*` or login responses.
+- Never cache `/api/*`, `/agents/*` or login responses.
 - Verify installability in Chrome DevTools and on real devices; report what you tested and on which device.
 
 ## Working in the team

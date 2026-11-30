@@ -113,7 +113,7 @@ Use a key for this site only. Do not reuse a key from another project.
 Do this before the live deploy in Part 6. Do the steps in order.
 
 1. Check the variables in Part 3. Each one has the **Functions** scope only. Check that none of `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL` or `GITHUB_API_URL` is set.
-2. If you do not use a Supabase custom domain, check that `SUPABASE_CUSTOM_DOMAIN` is not set. If you do, check it and `SUPABASE_URL` against [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase).
+2. If you do not use a Supabase custom domain, check that `SUPABASE_CUSTOM_DOMAIN` is not set. If you do, check that `SUPABASE_URL` is the Project URL and `SUPABASE_CUSTOM_DOMAIN` is your custom domain. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase).
 3. Ask Claude Code to pin the Content Security Policy to your Supabase project. It should change `connect-src` in `netlify.toml` from `https://*.supabase.co` to your exact project address, `https://<project-ref>.supabase.co`. If you use a custom domain, ask for that address to be added too. Both must be in the list. The change goes in a pull request, so it gets a Deploy Preview.
 4. Do not edit `netlify.toml` in the Agent Console. Changes to it need a reviewed commit and security sign-off.
 5. Run the [Deploy Preview checks](deploy-preview-checks.md) on that pull request's Deploy Preview. Do not merge if a check fails.
@@ -201,8 +201,8 @@ A build hook is a secret URL that starts a deploy when someone opens it. Use one
 | What you see | What to check |
 |---|---|
 | The build says a command failed | Open the log. Check the build command is `npm run build` and the publish directory is `dist`. |
-| The console says "not configured" | A variable is missing or has the wrong scope. Check Part 3. With a Supabase custom domain, `SUPABASE_URL` and `SUPABASE_CUSTOM_DOMAIN` must match (recommended setup). See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). Deploy again. |
-| Every console call fails after you set a Supabase custom domain | Switch to the fallback setup in [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). Deploy again. |
+| The console says "not configured" | A variable is missing or has the wrong scope. Check Part 3. The console accepts only `https://<project-ref>.supabase.co` as `SUPABASE_URL`, so a wrong `SUPABASE_URL` causes this error. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). Deploy again. |
+| Every console call fails after you set a Supabase custom domain | Check that `SUPABASE_URL` is the Project URL, not the custom domain. Check the function logs for `bad_token_iss`. Deploy again. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). |
 | The chat says the key was rejected | Check `ANTHROPIC_API_KEY`. Check the key is not deleted and the spend limit is not reached. |
 | The chat says the budget is used up | Wait until the next UTC day. Or raise `DAILY_TOKEN_BUDGET`, then deploy. |
 | Approve says the site changed | Someone changed `main` after the proposal. Ask the agent to propose the change again. |

@@ -3,6 +3,8 @@
 > **v1 update (2026-11-29, Arlo):** this doc now reflects ADR 0002 (Supabase Auth for console sign-in) and ADR 0003 (public library, console at `/agents/`, `/api/config`, mock-friendly base URLs, `knowledge/` not console-writable, no background jobs in v1). The endpoint contracts are in [`docs/design/api.md`](design/api.md). Deferred pieces are kept below, marked **deferred**.
 >
 > **Wave 3 update (2026-11-30, Arlo):** the repo layout, `netlify.toml` excerpt, storage and env tables now match what shipped, and ADR 0004 is recorded (no skills in console prompts, text-only hand-off, compare-and-swap and a chat lock in Blobs, gated test overrides, one shared content schema).
+>
+> **Supabase custom domain update (2026-11-30, Arlo):** one form only. `SUPABASE_URL` is always the project URL, and `SUPABASE_CUSTOM_DOMAIN` is optional (Atlas's decision, from Supabase's custom-domains page; ADR 0004 §4 amended).
 
 ## Overview
 
@@ -160,7 +162,7 @@ Everything a client reads is static. Functions exist only where a secret or a wr
 
 > **Correction (2026-11-29):** Netlify's custom headers "apply only to files Netlify serves from our own backing store", so a `[[headers]]` rule for `/api/*` would not reach function responses. Every function sets its own `cache-control: no-store` and security headers instead (see `knowledge/netlify-engineer/docs/netlify-headers-edge-functions-deploys.md`).
 
-`connect-src` is `'self'` plus Supabase (today `https://*.supabase.co`; the go-live target is the exact origin or origins the browser calls, see `SUPABASE_URL` below): the browser talks to our own functions and, on `/agents/` only, to Supabase Auth. If a Supabase custom domain is used, `connect-src` must include it too, because the browser then calls Supabase on that domain. It never calls Claude or GitHub directly. Google sign-in is a top-level redirect (to Supabase, then Google, then back to `/agents/`), not a fetch, so it needs no extra CSP source. Changing the CSP needs security sign-off.
+`connect-src` is `'self'` plus Supabase (today `https://*.supabase.co`; the go-live target is the exact origin or origins the browser calls, see `SUPABASE_URL` below): the browser talks to our own functions and, on `/agents/` only, to Supabase Auth. If a Supabase custom domain is used, `connect-src` lists it too, next to the project origin (see "Supabase custom domain" below). It never calls Claude or GitHub directly. Google sign-in is a top-level redirect (to Supabase, then Google, then back to `/agents/`), not a fetch, so it needs no extra CSP source. Changing the CSP needs security sign-off.
 
 ## Routes
 
@@ -221,18 +223,27 @@ Use `getStore({ name, consistency: "strong" })` for all of these: eventual consi
 
 All functions read env only through `netlify/functions/_lib/config.ts`.
 
-**Supabase custom domain: how the two variables fit together** (code: `_lib/config.ts` `supabaseUrlOk`, `_lib/http.ts` `tokenPrefilter`; issuer rule by Rook, Wave 3):
+**Supabase custom domain: one form only** (Atlas's decision, 2026-11-30; code: `_lib/config.ts` `supabaseUrlOk`, `_lib/http.ts` `tokenPrefilter`; issuer rule by Rook, Wave 3):
 
 | Setup | `SUPABASE_URL` | `SUPABASE_CUSTOM_DOMAIN` | `connect-src` must include |
 |---|---|---|---|
 | No custom domain (v1 default) | `https://<project-ref>.supabase.co` | unset | `https://<project-ref>.supabase.co` |
-| Custom domain (recommended form) | the custom domain, e.g. `https://auth.example.com` | the same value | the custom domain **and** `https://<project-ref>.supabase.co` |
+| Custom domain | `https://<project-ref>.supabase.co` (unchanged) | the custom domain, e.g. `https://auth.example.com` | `https://<project-ref>.supabase.co` **and** the custom domain |
 
-- **Why `SUPABASE_URL` is the custom domain when there is one.** `/api/config` hands `SUPABASE_URL` to the browser, so it decides which host the owner's sign-in (including the Google redirect) goes through. The point of a custom domain is that sign-in shows the owner's domain, so `SUPABASE_URL` must be it. The functions use the same value for `getUser`.
-- **Why the custom domain is set twice.** `config.ts` accepts a `SUPABASE_URL` outside `*.supabase.co` only when it equals `SUPABASE_CUSTOM_DOMAIN` exactly. Two deliberate settings mean one bad paste can't send sign-in checks to another host; a mismatch fails closed with 503 `not_configured` and logs `config_invalid`.
-- **Token issuer.** The JWT pre-check accepts `iss` equal to `${SUPABASE_URL}/auth/v1` or, when set, `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` (Rook's ruling; Quinn is implementing it; before that change the code accepts only the first). The second form also covers the supported fallback setup, where `SUPABASE_URL` stays the project URL and only `SUPABASE_CUSTOM_DOMAIN` is set. The pre-check can only reject; `getUser` is still the real check.
-- **Why the project origin stays in `connect-src`.** It costs nothing (same project) and keeps the fallback setup working. Drop it only after testing sign-in, token refresh and the console with the custom domain alone.
-- **Not verified:** which `iss` Supabase Auth puts in tokens after a custom domain is activated, and whether the project URL keeps working alongside it. Check both against Supabase's custom-domain docs and a real sign-in at go-live. A mismatch shows up as 401 with log reason `bad_token` on every console call. In the recommended form both accepted issuers are the custom domain, so if tokens turn out to carry the project-URL issuer, switch to the fallback form (`SUPABASE_URL` = project URL, `SUPABASE_CUSTOM_DOMAIN` set), which accepts both.
+The earlier "recommended form", with `SUPABASE_URL` set to the custom domain, is **dropped**. `config.ts` now rejects any `SUPABASE_URL` that isn't `https://<ref>.supabase.co` (Atlas, 2026-11-30; Quinn is making the change). Outside test mode there is no exception for a custom domain. A custom-domain `SUPABASE_URL` gets 503 `not_configured` and the log line `config_invalid`.
+
+**What Supabase states** (source: https://supabase.com/docs/guides/platform/custom-domains, page "Updated Nov 25, 2026", read 2026-11-30 by Atlas):
+- The API is served on the custom domain "alongside `<project-ref>.supabase.co`". The project domain "remains active" and "continues to work", and the two can be used "interchangeably".
+- "Supabase Auth will use the custom domain immediately once activated. OAuth flows will advertise the custom domain as a callback URL." So the owner's domain appears in Google sign-in without changing `SUPABASE_URL`.
+- Google OAuth needs **both** callback URLs registered: `https://<project-ref>.supabase.co/auth/v1/callback` **and** `https://<custom-domain>/auth/v1/callback`.
+- A custom domain is a paid add-on on a paid plan. It must be a subdomain, uses a CNAME, and a project can have only one.
+
+**Rules that follow:**
+- **`SUPABASE_URL` is the project URL.** The functions call `getUser` on it. `/api/config` gives it to the browser's supabase-js. Pinning it to `*.supabase.co` means one bad paste can't send the owner's bearer token to another host.
+- **`SUPABASE_CUSTOM_DOMAIN` is optional and only widens the issuer check.** The JWT pre-check accepts `iss` equal to `${SUPABASE_URL}/auth/v1` or, when set, `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` (Rook's ruling; Quinn is implementing it; until then the code accepts only the first). The pre-check can only reject; `getUser` is still the real check. It must be an `https://` origin with no path. If it is invalid, it is ignored and `config_invalid` is logged, so only the project issuer is accepted. `/api/config` does not return it in v1, and the browser keeps using `SUPABASE_URL`.
+- **`connect-src` lists both origins.** It costs nothing (same project), and it covers any call supabase-js or Supabase Auth makes on the custom domain.
+
+**Implied, not stated: the token issuer.** The page doesn't say which `iss` tokens carry once a custom domain is active. One note implies it stays the project issuer `https://<project-ref>.supabase.co/auth/v1`: "MCP servers that use Supabase Auth need `authorizationServer` set explicitly to the project Auth issuer, not the custom domain." The one form accepts either issuer, so the console works whichever is true. That is why the old form was dropped: it would have accepted only the custom-domain issuer and could have rejected real tokens. **Check on the Deploy Preview:** sign in, decode one access token's payload, and record its `iss` here. If tokens carry the project issuer, `SUPABASE_CUSTOM_DOMAIN` is only a harmless extra. A wrong issuer shows up as 401 with log reason `bad_token` on every console call.
 
 **Tests and local only** (never set on Netlify in any context; ADR 0003 §4 as refined by ADR 0004 §4):
 

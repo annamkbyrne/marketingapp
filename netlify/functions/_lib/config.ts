@@ -5,8 +5,9 @@
 //   production URLs are used and "override_ignored" is logged with the variable NAME only.
 // - The Anthropic baseURL is ALWAYS explicit, so the SDK never falls back to reading ANTHROPIC_BASE_URL itself.
 // - Honoured overrides must be https:, or http: on localhost / 127.0.0.1 / [::1]. Anything else is a config error.
-// - SUPABASE_URL must be https://<ref>.supabase.co (or SUPABASE_CUSTOM_DOMAIN, https, exact). When overrides
-//   are allowed, http://localhost or 127.0.0.1 (with port and path) is also accepted for the local mocks.
+// - SUPABASE_URL must ALWAYS be the project URL https://<ref>.supabase.co (Atlas, fix round); a custom domain there
+//   is a config error. SUPABASE_CUSTOM_DOMAIN is optional and only adds a second accepted token issuer. When
+//   overrides are allowed, http://localhost or 127.0.0.1 (with port and path) is also accepted for the local mocks.
 //   Invalid → `supabase: null` and endpoints answer 503 (fail closed).
 import { logEvent } from "./http";
 
@@ -58,10 +59,10 @@ export function overridesAllowed(env: Env, ctx?: DeployCtx): boolean {
 // Project refs are lowercase alphanumerics (20 today). Pinned to *.supabase.co; Rook's fallback pattern.
 const SUPABASE_PROD = /^https:\/\/[a-z0-9-]{1,63}\.supabase\.co$/;
 
-function supabaseUrlOk(url: string, env: Env, allowed: boolean): boolean {
+/** SUPABASE_URL is ALWAYS the project URL (Atlas, fix round; Supabase custom-domains docs read 2026-11-30: the project
+ *  domain keeps working and tokens keep the project issuer). Loopback http only for the local mocks in test mode. */
+function supabaseUrlOk(url: string, allowed: boolean): boolean {
   if (SUPABASE_PROD.test(url)) return true;
-  const custom = env.SUPABASE_CUSTOM_DOMAIN?.trim().replace(/\/+$/, "");
-  if (custom && custom.startsWith("https://") && url === custom) return true;
   if (allowed) {
     try {
       const u = new URL(url);
@@ -71,6 +72,18 @@ function supabaseUrlOk(url: string, env: Env, allowed: boolean): boolean {
     }
   }
   return false;
+}
+
+/** Optional SUPABASE_CUSTOM_DOMAIN: an https origin only (no path, no credentials). Invalid → ignored and logged. */
+function customDomain(env: Env): string | null {
+  const raw = env.SUPABASE_CUSTOM_DOMAIN?.trim().replace(/\/+$/, "");
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "https:" && !u.username && !u.password && u.pathname === "/" && !u.search && !u.hash && raw === u.origin) return u.origin;
+  } catch { /* fall through */ }
+  logEvent({ fn: "config", reason: "config_invalid", variable: "SUPABASE_CUSTOM_DOMAIN", result: "must be an https origin like https://auth.example.com" });
+  return null;
 }
 
 function override(name: string, env: Env, allowed: boolean, prod: string): string {
@@ -94,14 +107,15 @@ export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
   const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? "";
   let supabase: AppConfig["supabase"] = null;
   if (supaUrl && anonKey) {
-    if (supabaseUrlOk(supaUrl, env, allowed)) {
-      // Rook S4: tokens carry iss = <auth host>/auth/v1. With a Supabase custom domain the iss is that domain.
-      const custom = env.SUPABASE_CUSTOM_DOMAIN?.trim().replace(/\/+$/, "");
+    if (supabaseUrlOk(supaUrl, allowed)) {
+      // Rook S4 / Atlas: the iss pre-check accepts ${SUPABASE_URL}/auth/v1 or ${SUPABASE_CUSTOM_DOMAIN}/auth/v1.
+      const custom = customDomain(env);
       const issuers = [`${supaUrl}/auth/v1`];
-      if (custom && custom.startsWith("https://") && custom !== supaUrl) issuers.push(`${custom}/auth/v1`);
+      if (custom && custom !== supaUrl) issuers.push(`${custom}/auth/v1`);
       supabase = { url: supaUrl, anonKey, issuers };
+    } else {
+      logEvent({ fn: "config", reason: "config_invalid", variable: "SUPABASE_URL", result: "must be the project URL https://<ref>.supabase.co" });
     }
-    else logEvent({ fn: "config", reason: "config_invalid", variable: "SUPABASE_URL" });
   }
 
   const repo = env.GITHUB_REPO?.trim() ?? "";

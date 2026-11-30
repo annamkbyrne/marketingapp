@@ -92,10 +92,10 @@ Set these in **Netlify → Project configuration → Environment variables**. Us
 | `GITHUB_TOKEN` | Yes | GitHub → Settings → Developer settings → Fine-grained tokens (see below) |
 | `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
-| `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co`. Use your custom domain here only if you set one up (see the Supabase setup guide). |
+| `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co`. Always this, even if you use a custom domain. |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase → Project Settings → API keys: the **anon** (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. Claude tokens allowed per day (UTC). Default `2000000`. |
-| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. See [Optional: custom domain](docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. Set it to the domain's `https://` address. `SUPABASE_URL` stays the Project URL. See [Optional: custom domain](docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). |
 | `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.

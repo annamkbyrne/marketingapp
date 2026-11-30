@@ -11,7 +11,7 @@ test("the cases docs/05 requires are rejected", () => {
   const bad = [
     "../x", "/etc/passwd", "content/blog/../../netlify.toml", "content\\blog\\x.md",
     "netlify/functions/agent-chat.mts", ".github/workflows/x.yml", ".claude/agents/x.md",
-    "package.json", "netlify.toml", "public/sw.js", "src/pages/console/index.astro",
+    "package.json", "netlify.toml", "public/sw.js", "src/pages/agents/index.astro",
     "content/blog/.env", "content/blog/UPPER.md", "content/blog/x.js", "content//blog/x.md", "",
   ];
   for (const p of bad) assert.equal(checkPath(p).ok, false, p);

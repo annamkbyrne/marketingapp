@@ -5,7 +5,7 @@ import agentChat from "../../../netlify/functions/agent-chat.mts";
 import proposalGet from "../../../netlify/functions/proposal-get.mts";
 import proposalApprove from "../../../netlify/functions/proposal-approve.mts";
 import proposalReject from "../../../netlify/functions/proposal-reject.mts";
-import { assertSecureHeaders, captureLogs, ctx, installFakes, req, resetBlobs, setTestEnv, TOKENS, TEST_API_KEY, TEST_EMAIL, TEST_GH_TOKEN, type Fakes } from "./harness";
+import { assertSecureHeaders, captureLogs, ctx, installFakes, jwt, req, resetBlobs, setTestEnv, TOKENS, TEST_API_KEY, TEST_EMAIL, TEST_GH_TOKEN, validPayload, type Fakes } from "./harness";
 
 const PID = "p_AAAAAAAAAAAAAAAAAAAAAA";
 const chatBody = JSON.stringify({ agentId: "content-editor", messages: [{ role: "user", content: "hi" }] });
@@ -109,5 +109,41 @@ describe("no side effects before auth (§5.17-18)", () => {
     expect(res.status).toBe(403);
     expect(fakes.calls.anthropic).toHaveLength(0);
     expect([...globalThis.__SOLO_BLOBS__!.keys()].filter((k) => k.startsWith("usage/"))).toEqual([]);
+  });
+});
+
+describe("token iss pre-check (Rook S4, Atlas fix round)", () => {
+  const ep = ENDPOINTS[0];
+  it("a foreign iss → 401, logged as bad_token_iss, Supabase never called", async () => {
+    const res = await call(ep, { token: TOKENS.otherIss });
+    expect(res.status).toBe(401);
+    expect(fakes.calls.supabase).toBe(0);
+    expect(logs.join("\n")).toContain('"reason":"bad_token_iss"');
+  });
+
+  it("an expired token is logged as bad_token, not bad_token_iss", async () => {
+    await call(ep, { token: TOKENS.expired });
+    expect(logs.join("\n")).toContain('"reason":"bad_token"');
+    expect(logs.join("\n")).not.toContain("bad_token_iss");
+  });
+
+  it("the project issuer passes the pre-check (Supabase is asked)", async () => {
+    expect((await call(ep, { token: TOKENS.owner })).status).toBe(200);
+    expect(fakes.calls.supabase).toBe(1);
+  });
+
+  it("the SUPABASE_CUSTOM_DOMAIN issuer passes the pre-check only when that variable is set", async () => {
+    const customIss = jwt(validPayload({ iss: "https://auth.example.com/auth/v1", sub: "custom-1" }));
+    expect((await call(ep, { token: customIss })).status).toBe(401);
+    expect(fakes.calls.supabase).toBe(0); // no custom domain configured → rejected before Supabase
+    setTestEnv({ SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com" });
+    expect((await call(ep, { token: customIss })).status).toBe(401); // the fake Supabase doesn't know this token
+    expect(fakes.calls.supabase).toBe(1); // ...but it got past the pre-check
+  });
+
+  it("the pre-check also runs when test overrides are allowed (no test-mode skip)", async () => {
+    setTestEnv({ ALLOW_TEST_OVERRIDES: "1", CONTEXT: "dev" });
+    for (const t of [TOKENS.otherIss, "not-a-jwt"]) expect((await call(ep, { token: t })).status).toBe(401);
+    expect(fakes.calls.supabase).toBe(0);
   });
 });

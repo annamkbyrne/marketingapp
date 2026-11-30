@@ -8,7 +8,7 @@ metadata:
 ---
 # Information architecture and user flows
 
-- Top level (tab bar): Home, Library, Downloads, Search; Account/Help in a consistent place. Console at `/console/` for the owner only.
+- Top level (tab bar): Home, Library, Downloads, Search; Account/Help in a consistent place. Console at `/agents/` for the owner only.
 - Core flows: first visit → login → install hint → Home; continue training; find via search/filter; save a download offline; reflection prompt; next step.
 - Console flows: login → pick agent → chat → proposal card → review diff → Approve (confirm) → committed/deploying; long job → progress → done/paused → Continue.
 - Every screen defines: empty state (what to do first), loading, error (what happened + what to do), offline (what still works).

@@ -41,9 +41,20 @@ describe("getConfig: upstream overrides (Rook §3.5, §5.33-36)", () => {
     expect(getConfig(env({ SUPABASE_URL: "https://x.supabase.co.evil.example" })).supabase).toBeNull();
     expect(getConfig(env({ SUPABASE_URL: "http://localhost:8888/supabase" })).supabase).toBeNull();
     expect(getConfig(env({ SUPABASE_URL: "http://localhost:8888/supabase", ALLOW_TEST_OVERRIDES: "1", CONTEXT: "dev" })).supabase?.url).toBe("http://localhost:8888/supabase");
-    expect(getConfig(env({ SUPABASE_URL: "https://auth.example.com", SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com" })).supabase?.url).toBe("https://auth.example.com");
+    // Atlas (fix round): a custom domain in SUPABASE_URL is a config error now; it only goes in SUPABASE_CUSTOM_DOMAIN.
+    expect(getConfig(env({ SUPABASE_URL: "https://auth.example.com", SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com" })).supabase).toBeNull();
+    expect(logs.join("\n")).toContain("must be the project URL");
     expect(getConfig(env({})).supabase?.url).toBe(SUPA);
     expect(logs.join("\n")).not.toContain("evil.example");
+  });
+
+  it("token issuers: the project issuer, plus SUPABASE_CUSTOM_DOMAIN's when it is a valid https origin (Rook S4)", () => {
+    expect(getConfig(env({})).supabase?.issuers).toEqual([`${SUPA}/auth/v1`]);
+    expect(getConfig(env({ SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com/" })).supabase?.issuers).toEqual([`${SUPA}/auth/v1`, "https://auth.example.com/auth/v1"]);
+    for (const bad of ["http://auth.example.com", "https://auth.example.com/path", "https://u:p@auth.example.com", "not a url"]) {
+      expect(getConfig(env({ SUPABASE_CUSTOM_DOMAIN: bad })).supabase?.issuers, bad).toEqual([`${SUPA}/auth/v1`]);
+    }
+    expect(logs.join("\n")).toContain("SUPABASE_CUSTOM_DOMAIN");
   });
 
   it("the Anthropic client ALWAYS gets an explicit baseURL, even if ANTHROPIC_BASE_URL is in the env (T16)", () => {
