@@ -176,47 +176,42 @@ GitHub's docs: choose "the minimal repository access" and "the minimal permissio
 
 The allow-list lives in `netlify/functions/_lib/allowlist.ts`, which is itself **outside** the allow-list, so an agent can't widen its own permissions.
 
+As shipped (ADR 0004 §6; Atlas Wave 2, Rook §3.8). The file is the source of truth; this is a summary:
+
 ```ts
 export const WRITE_ALLOW = [
-  /^content\/(blog|articles|trainings|resources)\/[a-z0-9-]+\.md$/,
-  /^src\/styles\/[a-z0-9-]+\.css$/,
-  /^docs\/[a-z0-9-]+\.md$/,
+  /^content\/(blog|articles|trainings|resources)\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
+  /^docs\/guides\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
 ];
-// Tier 2, off by default: templates run at build time and in the browser.
-export const WRITE_ALLOW_TEMPLATES = [
-  /^src\/(components|layouts)\/[A-Za-z0-9-]+\.astro$/,
-  /^src\/pages\/(?!console\/)[a-z0-9\-\/\[\]]+\.astro$/,
-];
-// Never writable, checked even if a pattern above matches:
-export const WRITE_DENY = [
-  /^netlify\//, /^netlify\.toml$/, /^\.github\//, /^\.claude\//,
-  /^package(-lock)?\.json$/, /^(pnpm-lock\.yaml|yarn\.lock)$/, /^astro\.config\./,
-  /^public\/(sw\.js|manifest\.webmanifest|_headers|_redirects)$/, /^src\/pages\/console\//,
-  /(^|\/)\.env/, /^scripts\//,
-];
-export const READ_DENY = [/(^|\/)\.env/, /\.(pem|key)$/];
+// WRITE_DENY is checked FIRST, so widening an allow rule later can't open these:
+// netlify/, netlify.toml, .github/, .claude/, knowledge/, ALL of src/, public/, scripts/, tests/, dist/,
+// node_modules/, package and lock files, tool configs, tsconfig, git files, CLAUDE.md, README.md,
+// docs/README|expert-roster|agent-brains|content-plan|0N-*.md, docs/adr|security|design/,
+// any dotfile or dot-directory, and any code/markup/config extension (.js .ts .astro .html .svg .css .json .toml .yml .sh …).
+// READ_DENY (github.ts): .env*, *.pem, *.key.
 ```
 
-> **v1 additions (ADR 0003):** `WRITE_DENY` also gets `/^knowledge\//` (agent knowledge is prompt input, so agents can't rewrite it) and `/^src\/pages\/agents/` (the console moved to `/agents/`). The Tier 2 page pattern excludes `agents/` as well as `console/`. security-expert owns the change in `_lib/allowlist.ts`.
+There is **no Tier 2 (templates) and no CSS** in v1: all of `src/` is denied. Opening either needs a new ADR and security sign-off.
 
-Validation, run in `propose_changes` **and again** in `proposal-approve`:
-1. Normalize: reject absolute paths, `..` segments, backslashes, `//`, leading `./`, NUL bytes, non-NFC Unicode.
-2. Must match a `WRITE_ALLOW` pattern and no `WRITE_DENY` pattern.
-3. Text files only, UTF-8, ≤ 200 KB each, ≤ 20 files and ≤ 1 MB per proposal. File mode always `100644` (no symlinks `120000`, no executables, no submodules).
-4. For Markdown content, run the same front-matter schema as the build (doc 3), so obviously broken content is caught before review.
+Validation, run in `propose_changes` **and again** in `proposal-approve` on the stored files (`checkProposal`):
+1. Normalize: reject empty or over-200-character paths, absolute paths, `.`/`..`/empty segments, backslashes, NUL and control characters, non-NFC Unicode.
+2. Must match no `WRITE_DENY` pattern and one `WRITE_ALLOW` pattern; no duplicate paths.
+3. Text only (no NUL), UTF-8, ≤ 200 KB each, ≤ 20 files and ≤ 1 MB per proposal. File mode always `100644`.
+4. `<script` in content is a hard reject. Other risky HTML (iframe, object, embed, meta, link, base, form, style, `on…=`, `javascript:`, `data:text/html`) is stored as `warnings` and shown in review.
+5. For `content/` Markdown, run the same front-matter schema as the build, plus `slug` = file name and slug unique across the four folders. **Required, not yet built** (ADR 0004 §5). Until it ships, broken front matter is caught only by the build after Approve.
 
-**Why not allow everything?** Anything that runs during the build (`package.json` scripts, config files, `.astro` front matter) or on the server (functions) could change what the site does, read the build environment, or weaken the approval path itself. Content and CSS can't. Tier 2 (templates) is a deliberate opt-in once the owner is comfortable reading code diffs.
+**Why not allow everything?** Anything that runs during the build (`package.json` scripts, config files, `.astro` front matter) or on the server (functions) could change what the site does, read the build environment, or weaken the approval path itself. Stylesheets were dropped too: CSS shares the console's origin, so it could be used to restyle or hide the console UI (Rook T12b). The numbered docs instruct the Claude Code team, so a change to them could be used for prompt injection (T12c).
 
 ### Approve: commit to GitHub
 
-`POST /api/proposals/:id/approve` (admin session, Origin, CSRF):
+`POST /api/proposals/:id/approve` (Origin, bearer token + `super_admin`; body never read):
 
-1. Load the proposal (strong). It must be `pending`; set it to `committing` first, so a double click gets **409**.
-2. Re-run the allow-list validation on every file.
+1. Load the proposal (strong, with its etag). It must be `pending`, else **409**.
+2. Re-run the allow-list validation on every stored file (**422**, no write). Then compare-and-swap `pending → committing` on the etag, so a double click or a second tab gets **409**.
 3. `GET /repos/{owner}/{repo}/git/ref/heads/main` → head commit SHA. `GET /git/commits/{sha}` → tree SHA.
 4. **Conflict check**: for each `update`/`delete`, the file's current blob SHA at head must equal the `baseSha` recorded at proposal time. Otherwise mark `conflict` and ask the agent to redo it.
 5. `POST /git/trees` with `base_tree` = head tree and entries `{ path, mode: "100644", type: "blob", content }` (or `sha: null` to delete).
-6. `POST /git/commits` with `message: "<agent>: <summary> (approved in Agent Console)"`, `tree`, `parents: [head]`.
+6. `POST /git/commits` with `message: "<agent>: <summary> [<proposalId>] (approved in Agent Console)"`, `tree`, `parents: [head]`.
 7. `PATCH /git/refs/heads/main` with `{ sha, force: false }`. If `main` moved in the meantime the update fails; mark `conflict`.
 8. Save `status: committed` and `commitSha`. Netlify's continuous deployment builds the push to `main`; the console links to the commit and shows "Deploying…".
 
@@ -226,9 +221,9 @@ The Git Data API (trees → commit → ref) makes a **multi-file change a single
 
 ### Budget and rate limits
 
-- Netlify code rate limits on `auth-login` and `agent-chat` (above).
-- **Daily token budget**: `usage/day/<date>` in Blobs accumulates `usage.input_tokens + usage.output_tokens`; above `DAILY_TOKEN_BUDGET` the chat and job functions return 429 with a plain message.
-- One running job at a time per session; turn caps (8 in chat, 40 in a job); `max_tokens` 16,000 per turn in chat.
+- Netlify code rate limits on `agent-chat` (6/min) and `proposal-approve` (10/min). There is no login function; Supabase rate-limits sign-in.
+- **Daily token budget**: `usage/day/<date>` in Blobs accumulates `usage.input_tokens + usage.output_tokens`. It is checked before the stream (429 `budget_exceeded`) **and before every model turn** (SSE `error`). Default `DAILY_TOKEN_BUDGET` is 2,000,000.
+- One open chat stream per user (Blobs `locks`, 70 s TTL; a second gets 429 `busy`). Turn caps: 8 in chat (40 in a job, deferred). `max_tokens` 16,000 per turn. At most 10 tool calls are run per model response. A client disconnect aborts the Claude call.
 - In the Anthropic Console: use a **dedicated API key** for this app in its own workspace and set a **spend limit** on that workspace. Rotate the key if it is ever exposed.
 
 ### Logging

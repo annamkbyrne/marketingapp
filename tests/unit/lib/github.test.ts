@@ -3,6 +3,7 @@ import {
   approveAndCommit,
   getHeadSha,
   listFiles,
+  listFilesChecked,
   readFile,
   toSafeGitHubError,
   GitHubError,
@@ -154,6 +155,43 @@ describe("approveAndCommit", () => {
     expect((save.mock.calls.at(-1) as unknown as [Proposal])[0].status).toBe("pending");
   });
 
+  it("treats a 502 after GitHub applied the ref PATCH as committed (exactly one commit)", async () => {
+    let applied = false;
+    const { cfg, calls } = fakeGitHub(happy({
+      "PATCH /git/refs/heads/main": () => { applied = true; return json({}, 502); },
+      "GET /git/ref/heads/main": () => json({ object: { sha: applied ? "commit2" : "head1" } }),
+    }));
+    const save = vi.fn(async () => {});
+    const out = await approveAndCommit(proposal(), cfg, { validate: ok, save });
+    expect(out).toMatchObject({ status: "committed", commitSha: "commit2" });
+    expect((save.mock.calls.at(-1) as unknown as [Proposal])[0]).toMatchObject({ status: "committed", commitSha: "commit2" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/git/commits")).toHaveLength(1);
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+  });
+
+  it("returns to pending and rethrows when the ambiguous PATCH was not applied, or the head check fails too", async () => {
+    for (const headCheck of ["unchanged", "fails"]) {
+      const { cfg } = fakeGitHub(happy({ "PATCH /git/refs/heads/main": () => json({}, 502) }));
+      let patched = false;
+      const f = cfg.fetchFn!;
+      cfg.fetchFn = (async (url: string, init: RequestInit) => {
+        if (init.method === "PATCH") patched = true;
+        if (patched && headCheck === "fails" && String(url).endsWith("/git/ref/heads/main")) return json({}, 500);
+        return f(url, init);
+      }) as unknown as typeof fetch;
+      const save = vi.fn(async () => {});
+      await expect(approveAndCommit(proposal(), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 502 });
+      expect((save.mock.calls.at(-1) as unknown as [Proposal])[0].status).toBe("pending");
+    }
+  });
+
+  it("distinguishes a refused tree POST (not-applicable) from a moved branch", async () => {
+    const tree = await approveAndCommit(proposal(), fakeGitHub(happy({ "POST /git/trees": () => json({}, 422) })).cfg, { validate: ok, save: async () => {} });
+    expect(tree).toMatchObject({ status: "conflict", conflictReason: "not-applicable" });
+    const ref = await approveAndCommit(proposal(), fakeGitHub(happy({ "PATCH /git/refs/heads/main": () => json({}, 409) })).cfg, { validate: ok, save: async () => {} });
+    expect(ref).toMatchObject({ status: "conflict", conflictReason: "branch-moved" });
+  });
+
   it("refuses a non-pending proposal (double click) before any request", async () => {
     const { cfg, calls } = fakeGitHub(happy());
     await expect(approveAndCommit(proposal({ status: "committing" }), cfg, { validate: ok, save: async () => {} })).rejects.toMatchObject({ status: 409 });
@@ -169,6 +207,66 @@ describe("approveAndCommit", () => {
     await expect(approveAndCommit(proposal({ files: [{ path: "content/a.md", action: "update", content: "x" }] }), cfg, { validate: ok, save })).rejects.toMatchObject({ status: 422 });
     expect(calls).toHaveLength(0);
     expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("timeouts and truncation", () => {
+  it("passes an abort signal on every request", async () => {
+    let seen: unknown;
+    const { cfg } = fakeGitHub((_u, init) => { seen = init.signal; return json({ object: { sha: "h" } }); });
+    await getHeadSha(cfg);
+    expect(seen).toBeInstanceOf(AbortSignal);
+  });
+
+  it("a hanging request rejects within the timeout as a retryable 504, not a conflict", async () => {
+    const { cfg, calls } = fakeGitHub((_u, init) => new Promise<Response>((_res, rej) => {
+      init.signal!.addEventListener("abort", () => rej(init.signal!.reason));
+    }));
+    cfg.timeoutMs = 20;
+    const started = Date.now();
+    const err = await getHeadSha(cfg).catch((e) => e);
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(err).toBeInstanceOf(GitHubError);
+    expect(err.status).toBe(504);
+    expect(calls).toHaveLength(1);
+    expect(toSafeGitHubError(err)).toMatchObject({ retryable: true });
+  });
+
+  it("a caller signal also aborts the request, and is not reported as our timeout", async () => {
+    const ctl = new AbortController();
+    const { cfg } = fakeGitHub((_u, init) => new Promise<Response>((_res, rej) => {
+      init.signal!.addEventListener("abort", () => rej(init.signal!.reason));
+    }));
+    cfg.signal = ctl.signal;
+    const p = getHeadSha(cfg).catch((e) => e);
+    ctl.abort(new Error("caller stop"));
+    const err = await p;
+    expect(err).not.toBeInstanceOf(GitHubError);
+  });
+
+  it("a hanging approve ref update times out as 504 and is checked, not treated as a conflict", async () => {
+    // Covered by the 502 test above; here the PATCH hangs and the head check says it was not applied.
+    const handler: Handler = (u, init) => {
+      const key = `${init.method ?? "GET"} ${u.pathname.replace("/repos/o/r", "")}`;
+      if (key === "PATCH /git/refs/heads/main") return new Promise<Response>((_r, rej) => init.signal!.addEventListener("abort", () => rej(init.signal!.reason)));
+      if (key === "GET /git/ref/heads/main") return json({ object: { sha: "head1" } });
+      if (key === "GET /git/commits/head1") return json({ tree: { sha: "tree1" } });
+      if (key.startsWith("GET /contents/")) return json({ message: "Not Found" }, 404);
+      if (key === "POST /git/trees") return json({ sha: "tree2" }, 201);
+      if (key === "POST /git/commits") return json({ sha: "commit2" }, 201);
+      return json({}, 500);
+    };
+    const { cfg } = fakeGitHub(handler);
+    cfg.timeoutMs = 20;
+    const save = vi.fn(async () => {});
+    const p: Proposal = { id: "p", agent: "a", summary: "s", status: "pending", files: [{ path: "content/a.md", action: "create", content: "x", baseSha: null }] };
+    await expect(approveAndCommit(p, cfg, { validate: () => ({ ok: true }), save })).rejects.toMatchObject({ status: 504 });
+    expect((save.mock.calls.at(-1) as unknown as [Proposal])[0].status).toBe("pending");
+  });
+
+  it("listFilesChecked reports a truncated tree", async () => {
+    const { cfg } = fakeGitHub(() => json({ truncated: true, tree: [{ path: "content/a.md", type: "blob" }] }));
+    expect(await listFilesChecked(cfg, "content/")).toEqual({ files: ["content/a.md"], truncated: true });
   });
 });
 

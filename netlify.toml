@@ -41,15 +41,21 @@
     #   this keyword the browser refuses to compile it and search fails. It allows WebAssembly compilation
     #   ONLY; it does not allow eval() or new Function() for JavaScript. (Rook reviews.)
     # - style-src 'unsafe-inline': inline styles (style="" attributes and Astro scoped <style>) stay covered here.
-    # - connect-src 'self' https://*.supabase.co is the v1 default. The README tells the owner how to pin it
-    #   to the project's exact host. TODO(Rook): confirm whether wss:// is needed.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
+    # - connect-src 'self' https://*.supabase.co is the v1 default.
+    #   TODO(owner): at go-live, pin it to the exact https://<project-ref>.supabase.co (and add the custom
+    #   domain too, if you use one). See docs/guides/supabase-setup.md. Changing it is a reviewed commit.
+    # - No wss://: the console never opens a realtime socket (Rook's decision).
+    # - frame-src 'none': the app embeds no iframes. upgrade-insecure-requests: any stray http:// subresource
+    #   is fetched over https.
+    # - HSTS has NO includeSubDomains: the owner's custom domain is not known yet, and includeSubDomains would
+    #   break any HTTP-only subdomain on it for a year. Add it only once the owner confirms all subdomains are HTTPS.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Cross-Origin-Opener-Policy = "same-origin"
-    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Strict-Transport-Security = "max-age=31536000"
 
 # The service worker must always revalidate so updates ship.
 [[headers]]

@@ -21,7 +21,13 @@ export type GitHubCfg = {
   fetchFn?: typeof fetch;
   /** Backoff sleep for GET retries. Tests pass an instant one. */
   sleep?: (ms: number) => Promise<void>;
+  /** Per-request timeout. Default 10 s (DEFAULT_TIMEOUT_MS). Tests pass a small one. */
+  timeoutMs?: number;
+  /** Optional caller signal (for example the function's own deadline). Merged with the timeout. */
+  signal?: AbortSignal;
 };
+
+export const DEFAULT_TIMEOUT_MS = 10_000;
 
 export class GitHubError extends Error {
   readonly status: number;
@@ -63,16 +69,27 @@ async function call(cfg: GitHubCfg, method: "GET" | "POST" | "PATCH", path: stri
   const maxAttempts = method === "GET" ? 3 : 1;
 
   for (let attempt = 1; ; attempt++) {
-    const res = await f(`${base}/repos/${cfg.repo}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${cfg.token}`,
-        accept: "application/vnd.github+json",
-        "x-github-api-version": GITHUB_API_VERSION,
-        ...(body !== undefined ? { "content-type": "application/json" } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+    // A fresh timeout per attempt, merged with any caller signal.
+    const timeoutSignal = AbortSignal.timeout(cfg.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const signal = cfg.signal ? AbortSignal.any([cfg.signal, timeoutSignal]) : timeoutSignal;
+    let res: Response;
+    try {
+      res = await f(`${base}/repos/${cfg.repo}${path}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${cfg.token}`,
+          accept: "application/vnd.github+json",
+          "x-github-api-version": GITHUB_API_VERSION,
+          ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
+      });
+    } catch (err) {
+      // Our timeout becomes a retryable 504 (never a 409/422 conflict). Other errors (caller abort, network) pass through.
+      if (timeoutSignal.aborted) throw new GitHubError(504, `GitHub ${method} ${path.split("?")[0]} timed out`);
+      throw err;
+    }
     if (res.ok) return res.status === 204 ? null : res.json();
     if (res.status >= 500 && attempt < maxAttempts) {
       await sleep(250 * 2 ** (attempt - 1));
@@ -94,10 +111,18 @@ export async function getHeadSha(cfg: GitHubCfg): Promise<string> {
 
 /** Blob paths under `prefix` on the branch, with denied paths hidden. */
 export async function listFiles(cfg: GitHubCfg, prefix = ""): Promise<string[]> {
+  const { files, truncated } = await listFilesChecked(cfg, prefix);
+  if (truncated) console.warn("github: recursive tree was truncated; file list is incomplete");
+  return files;
+}
+
+/** Same as listFiles, plus GitHub's `truncated` flag (the recursive tree hit its size limit). */
+export async function listFilesChecked(cfg: GitHubCfg, prefix = ""): Promise<{ files: string[]; truncated: boolean }> {
   const tree = await call(cfg, "GET", `/git/trees/${encodeURIComponent(cfg.branch)}?recursive=1`);
-  return (tree.tree as { path: string; type: string }[])
+  const files = (tree.tree as { path: string; type: string }[])
     .filter((e) => e.type === "blob" && e.path.startsWith(prefix) && !READ_DENY.some((re) => re.test(e.path)))
     .map((e) => e.path);
+  return { files, truncated: tree.truncated === true };
 }
 
 export async function readFile(cfg: GitHubCfg, path: string, ref?: string): Promise<{ text: string; sha: string }> {
@@ -129,6 +154,8 @@ export type Proposal = {
   commitSha?: string;
   /** Set on "conflict": the file whose blob changed since the proposal (empty if the branch moved during the ref update). */
   conflictPaths?: string[];
+  /** Set on "conflict": file-changed (blob differs), branch-moved (ref update refused), not-applicable (tree/commit POST refused with 409/422). */
+  conflictReason?: "file-changed" | "branch-moved" | "not-applicable";
 };
 
 export type ValidateResult = { ok: true } | { ok: false; reason: string };
@@ -157,11 +184,15 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
   }
 
   await opts.save({ ...p, status: "committing" });
-  const conflict = async (paths: string[] = []): Promise<Proposal> => {
-    const out: Proposal = { ...p, status: "conflict", conflictPaths: paths };
+  const conflict = async (paths: string[], conflictReason: NonNullable<Proposal["conflictReason"]>): Promise<Proposal> => {
+    const out: Proposal = { ...p, status: "conflict", conflictPaths: paths, conflictReason };
     await opts.save(out);
     return out;
   };
+
+  // Set just before the ref PATCH: from then on a failure is ambiguous (GitHub may have applied it).
+  let refSent = false;
+  let newCommitSha: string | undefined;
 
   try {
     const head = await getHeadSha(cfg);
@@ -178,7 +209,7 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
         if (e instanceof GitHubError && e.status === 404) current = null;
         else throw e;
       }
-      if (current !== expected) return await conflict([f.path]);
+      if (current !== expected) return await conflict([f.path], "file-changed");
     }
 
     const tree = await call(cfg, "POST", "/git/trees", {
@@ -194,13 +225,32 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
       tree: tree.sha,
       parents: [head],
     });
+    newCommitSha = newCommit.sha as string;
+    refSent = true;
     await call(cfg, "PATCH", `/git/refs/heads/${cfg.branch}`, { sha: newCommit.sha, force: false });
 
     const out: Proposal = { ...p, status: "committed", commitSha: newCommit.sha };
     await opts.save(out);
     return out;
   } catch (e) {
-    if (e instanceof GitHubError && (e.status === 409 || e.status === 422)) return conflict(); // branch moved
+    if (e instanceof GitHubError && (e.status === 409 || e.status === 422)) {
+      // After the PATCH was sent: the branch moved. Before it: the tree/commit POST was refused.
+      return conflict([], refSent ? "branch-moved" : "not-applicable");
+    }
+    if (refSent && newCommitSha) {
+      // Ambiguous: GitHub may have applied the PATCH and still returned 5xx or dropped the connection.
+      let head: string | undefined;
+      try {
+        head = await getHeadSha(cfg);
+      } catch {
+        // second failure: fall through to pending
+      }
+      if (head === newCommitSha) {
+        const out: Proposal = { ...p, status: "committed", commitSha: newCommitSha };
+        await opts.save(out);
+        return out;
+      }
+    }
     await opts.save({ ...p, status: "pending" }); // let the owner retry after a transient failure
     throw e;
   }

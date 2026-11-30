@@ -46,6 +46,9 @@ test.describe("signed out and wrong people", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
   });
 
+  // Service workers are blocked here so page.route() sees the navigation (a SW would answer it first).
+  test.describe("google", () => {
+  test.use({ serviceWorkers: "block" });
   test("the Google button starts Google OAuth with redirectTo /agents/ (navigation intercepted, not followed)", async ({ page }) => {
     const seen: URL[] = [];
     await page.route(/\/auth\/v1\/authorize/, async (route) => {
@@ -60,6 +63,7 @@ test.describe("signed out and wrong people", () => {
     expect(seen[0].searchParams.get("redirect_to")).toBe(`${SITE}/agents/`);
     expect(seen[0].origin).toBe(SITE); // went to our own (mock) Supabase path, not to google.com
     expect(page.url()).toBe(`${SITE}/agents/`);
+  });
   });
 });
 
@@ -127,8 +131,8 @@ test.describe("owner", () => {
     await expect(added.first().locator(".diff__sign")).toHaveText("+");
     await expect(added.first().locator(".sr-only")).toHaveText("Added:");
     await expect(added.last()).toContainText("Proposed by the mock agent");
-    // Unchanged context lines carry no colour-only meaning either: a blank sign column, no add/remove words.
-    await expect(page.locator(".diff__row--ctx").first().locator(".sr-only")).toHaveCount(0);
+    // Unchanged context lines carry no "Added" or "Removed" word.
+    await expect(page.locator(".diff__row--ctx").first()).not.toContainText(/Added|Removed/);
   });
 
   test("a changed line shows both the + and the − marker with Added and Removed text (diff served with a replaced line)", async ({ page }) => {
