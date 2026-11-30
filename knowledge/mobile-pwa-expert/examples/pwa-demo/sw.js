@@ -22,7 +22,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   // Never cache server responses for the console, APIs or login.
-  if (url.pathname.includes("/api/") || url.pathname.includes("/console/") || url.pathname.includes("/login/")) return;
+  if (url.pathname.includes("/api/") || url.pathname.includes("/agents/") || url.pathname.includes("/login/")) return;
 
   if (req.mode === "navigate") {
     // Stale-while-revalidate for pages, offline page as last resort.

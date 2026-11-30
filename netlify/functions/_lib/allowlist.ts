@@ -1,15 +1,26 @@
 // _lib/allowlist.ts: the Agent Console write allow-list (docs/04 §4.4; rules by Rook, applied by Quinn).
 // Started from knowledge/security-expert/examples/allowlist.mts, then:
-// - Atlas (Wave 2): WRITE_ALLOW is ONLY content/(blog|articles|trainings|resources)/<slug>.md and docs/guides/<slug>.md.
-//   src/styles/ and docs/*.md are NOT writable (resolves Rook's console-CSS and docs-injection blockers, T12).
+// - Rook S1 (fix round): WRITE_ALLOW is ONLY content/(blog|articles|trainings|resources)/<slug>.md, built from
+//   WRITABLE_FOLDERS. docs/guides/, src/styles/ and docs/*.md are NOT writable. The wording the agent sees
+//   (CONSOLE_PREAMBLE in agents.ts, the propose_changes error in agent-chat.mts) comes from WRITABLE_DESCRIPTION
+//   below, so the rule and its description can't drift apart (Arlo L4).
 // - Rook §3.8: deny src/pages/agents, knowledge/, src/lib|scripts, executable/markup extensions; flag risky content.
+// - Arlo L1: the READ rules for list_files / read_file live here too (checkReadPath, checkReadPrefix).
 // Run checkProposal in propose_changes AND again in proposal-approve on the STORED files.
 // Changes to this file need security-expert sign-off and go through a reviewed commit (it is itself denied).
 
-export const WRITE_ALLOW: readonly RegExp[] = [
-  /^content\/(blog|articles|trainings|resources)\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
-  /^docs\/guides\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
-];
+/** The content folders agents may write to. Must equal CONTENT_FOLDERS in src/lib/content-schema.ts (tested). */
+export const WRITABLE_FOLDERS = ["blog", "articles", "trainings", "resources"] as const;
+
+const SLUG_MD = "[a-z0-9]+(-[a-z0-9]+)*\\.md";
+
+export const WRITE_ALLOW: readonly RegExp[] = [new RegExp(`^content\\/(${WRITABLE_FOLDERS.join("|")})\\/${SLUG_MD}$`)];
+
+/** The one human-readable statement of the write rule, e.g. "content/(blog|articles|trainings|resources)/<slug>.md". */
+export const WRITABLE_PATTERN = `content/(${WRITABLE_FOLDERS.join("|")})/<slug>.md`;
+export const WRITABLE_DESCRIPTION =
+  `Only Markdown files named ${WRITABLE_PATTERN} can be written: ${WRITABLE_FOLDERS.map((f) => `content/${f}/`).join(", ")}, ` +
+  "directly in the folder (no subfolders), with a lowercase, hyphenated <slug>. Everything else is refused.";
 
 /** Belt and braces: checked BEFORE the allow-list, so widening an allow rule later can't open these. */
 export const WRITE_DENY: readonly RegExp[] = [
@@ -20,6 +31,7 @@ export const WRITE_DENY: readonly RegExp[] = [
   /^(astro|vite|vitest|playwright|svelte|tailwind|postcss)\.config\./, /^tsconfig(\..+)?\.json$/,
   /^\.git(ignore|attributes|modules)?(\/|$)/, /^CLAUDE\.md$/, /^README\.md$/,
   /^docs\/(README|expert-roster|agent-brains|content-plan|0\d-[a-z0-9-]+)\.md$/, /^docs\/(adr|security|design)\//,
+  /^docs\/guides\//, // Rook S1: owner guides are reviewed docs, not agent-writable
   /(^|\/)\.env/, /(^|\/)\./, // no dotfiles or dot-directories anywhere
   /\.(m?js|cjs|ts|mts|cts|tsx|jsx|astro|html?|svg|css|json|toml|ya?ml|sh)$/i,
 ];
@@ -61,6 +73,8 @@ const MD_WARN: readonly { re: RegExp; label: string }[] = [
   { re: /\son[a-z]+\s*=/i, label: "inline event handler (on...=)" },
   { re: /javascript\s*:/i, label: "javascript: link" },
   { re: /data\s*:\s*text\/html/i, label: "data:text/html link" },
+  // Rook S6: text that renders differently from how it reads (Trojan Source style) or hides content.
+  { re: /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/, label: "invisible or bidi characters" },
 ];
 
 export function scanContent(content: string): { reject: string | null; warnings: string[] } {
@@ -90,5 +104,43 @@ export function checkProposal(files: ProposedFile[]): Verdict {
     total += bytes;
   }
   if (total > LIMITS.maxTotalBytes) return { ok: false, reason: "proposal too large" };
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------- read rules (list_files, read_file; Arlo L1)
+
+/** Agents may READ (never write) text files under these prefixes. knowledge/ is already in the prompt. */
+export const READ_PREFIXES: readonly string[] = ["content/", "docs/"];
+export const READ_EXT = /\.(md|txt|json|ya?ml|csv)$/i;
+/** Never readable, whatever the prefix says (defense in depth; github.ts keeps its own copy too). */
+export const READ_DENY: readonly RegExp[] = [/(^|\/)\.env/, /\.(pem|key)$/i, /(^|\/)\./];
+/** Plain path characters only, so a path can be quoted in a tool result without escaping. */
+const READ_CHARS = /^[A-Za-z0-9._\/-]+$/;
+
+function basicPathProblems(path: string): string | null {
+  if (typeof path !== "string" || path.length === 0 || path.length > LIMITS.maxPathLength) return "bad length";
+  if (!READ_CHARS.test(path)) return "unsupported characters";
+  if (path.startsWith("/")) return "absolute path";
+  if (path.split("/").some((s) => s === "." || s === "..")) return ". or .. segment";
+  return null;
+}
+
+/** read_file: a text file under content/ or docs/. */
+export function checkReadPath(path: string): Verdict {
+  const bad = basicPathProblems(path);
+  if (bad) return { ok: false, reason: bad };
+  if (path.split("/").some((s) => s === "")) return { ok: false, reason: "empty segment" };
+  if (!READ_PREFIXES.some((p) => path.startsWith(p))) return { ok: false, reason: "not readable" };
+  if (!READ_EXT.test(path)) return { ok: false, reason: "not a text file" };
+  if (READ_DENY.some((re) => re.test(path))) return { ok: false, reason: "denied path" };
+  return { ok: true };
+}
+
+/** list_files: a folder prefix under content/ or docs/ ("content/" itself is fine). */
+export function checkReadPrefix(prefix: string): Verdict {
+  const bad = basicPathProblems(prefix);
+  if (bad) return { ok: false, reason: bad };
+  if (!READ_PREFIXES.some((p) => prefix.startsWith(p))) return { ok: false, reason: "not readable" };
+  if (READ_DENY.some((re) => re.test(prefix))) return { ok: false, reason: "denied path" };
   return { ok: true };
 }

@@ -25,5 +25,5 @@ Sources (read 2026-11-29):
 | Pages and `/content/index.json` | Stale-while-revalidate |
 | Images | Cache-first, capped |
 | Downloads | Network-only, unless the user taps "Save for offline" (then the `downloads` cache) |
-| `/api/*`, `/console/*`, `/login/` | **Network only, never cached** |
+| `/api/*`, `/agents/*`, `/login/` | **Network only, never cached** |
 | Navigation offline, not cached | `/offline/` |
