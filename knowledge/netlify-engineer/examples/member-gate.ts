@@ -1,3 +1,4 @@
+// HISTORICAL: the shipped app uses Supabase Auth (ADR 0002/0003); kept as a reference for the pattern, not for this app.
 // Worked example: netlify/edge-functions/member-gate.ts (Deno runtime — Web APIs only, no node: imports).
 // Members' cookie format: sj_member=<expiresAtMs>.<base64url HMAC-SHA256(SESSION_SECRET, expiresAtMs)>
 // Valid → continue the request chain (return undefined). Missing/invalid/expired → redirect to /login/.

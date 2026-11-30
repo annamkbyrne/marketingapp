@@ -1,3 +1,4 @@
+// HISTORICAL: the shipped app uses Supabase Auth (ADR 0002/0003); kept as a reference for the pattern, not for this app.
 // Runs the Deno-style edge function under Node (both have Web Crypto, Request, Response).
 import { test } from "node:test";
 import assert from "node:assert/strict";

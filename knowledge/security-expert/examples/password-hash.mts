@@ -1,3 +1,4 @@
+// HISTORICAL: the shipped app uses Supabase Auth (ADR 0002/0003); kept as a reference for the pattern, not for this app.
 // Worked example: hash and verify the owner/member password with scrypt.
 // Follows OWASP Password Storage (scrypt N=2^15, r=8, p=3 minimum tier) — see ../docs/owasp-passwords-sessions-csrf.md
 // Stored format: scrypt$<N>$<r>$<p>$<salt b64>$<hash b64>  (put it in ADMIN_PASSWORD_HASH, Functions scope, secret)

@@ -1,3 +1,4 @@
+// HISTORICAL: the shipped app uses Supabase Auth (ADR 0002/0003); kept as a reference for the pattern, not for this app.
 // Worked example: admin session cookie + session-bound CSRF token (OWASP signed double-submit).
 // See ../docs/owasp-passwords-sessions-csrf.md. Session records live in Netlify Blobs (strong consistency);
 // here a Map stands in for the store so the example runs anywhere.
