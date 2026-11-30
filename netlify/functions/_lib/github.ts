@@ -7,6 +7,9 @@
 // - 409/422 on the ref update means the branch moved: the proposal becomes "conflict", never retried with force.
 // - GET requests retry on 5xx (2 retries, backoff). POST/PATCH never retry; 409/422 never retry.
 // - The caller passes the token in. Nothing here logs or returns it.
+// - The never-read/never-write path patterns live in ONE place: READ_DENY in ./allowlist (no second copy here).
+
+import { READ_DENY } from "./allowlist";
 
 export const GITHUB_API_VERSION = "2026-03-10";
 export const DEFAULT_GITHUB_API_URL = "https://api.github.com";
@@ -42,9 +45,6 @@ export class GitHubError extends Error {
 }
 
 // ---------------------------------------------------------------- low-level call
-
-/** Paths that can never be read or written, whatever the allow-list says (defense in depth). */
-export const READ_DENY: readonly RegExp[] = [/(^|\/)\.env/, /\.(pem|key)$/];
 
 function assertSafePath(path: string): void {
   if (
@@ -165,15 +165,21 @@ export type ApproveOptions = {
   validate: (files: ProposalFile[]) => ValidateResult;
   /** Persist the proposal after each status change. */
   save: (p: Proposal) => Promise<void>;
+  /**
+   * Called with the new commit's SHA after POST /git/commits and BEFORE the ref PATCH, so the caller can record it
+   * (stale-"committing" recovery matches head against it). Best effort: if it throws or rejects, the commit goes on.
+   */
+  onCommitCreated?: (commitSha: string) => Promise<void>;
 };
 
 /**
- * One atomic commit. The caller has already checked the owner session, Origin and CSRF, and loaded `p` from storage.
- * Returns the updated proposal (committed or conflict). Throws GitHubError(409) if not pending,
+ * One atomic commit. The caller has already checked the owner session, Origin and CSRF, loaded `p` from storage and
+ * holds the compare-and-swap, so `p` may be "pending" or already "committing" (as stored). Returns the updated
+ * proposal (committed or conflict). Throws GitHubError(409) if `p` is already committed, conflict or rejected,
  * GitHubError(422) if validation fails, and rethrows transient errors after resetting the proposal to pending.
  */
 export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: ApproveOptions): Promise<Proposal> {
-  if (p.status !== "pending") throw new GitHubError(409, "Proposal is not pending"); // double click
+  if (p.status !== "pending" && p.status !== "committing") throw new GitHubError(409, "Proposal is not approvable"); // already decided
   const verdict = opts.validate(p.files);
   if (!verdict.ok) throw new GitHubError(422, `Rejected: ${verdict.reason}`);
   if (p.files.length === 0) throw new GitHubError(422, "Rejected: no files");
@@ -226,6 +232,11 @@ export async function approveAndCommit(p: Proposal, cfg: GitHubCfg, opts: Approv
       parents: [head],
     });
     newCommitSha = newCommit.sha as string;
+    try {
+      await opts.onCommitCreated?.(newCommitSha);
+    } catch {
+      // Best effort: recovery can still match on content. Never block or fail the commit (and log nothing here).
+    }
     refSent = true;
     await call(cfg, "PATCH", `/git/refs/heads/${cfg.branch}`, { sha: newCommit.sha, force: false });
 

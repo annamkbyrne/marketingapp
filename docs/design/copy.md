@@ -206,6 +206,9 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | signout.button | Sign out |
 | signout.done | Signed out. |
 | console.checking | Checking your sign-in... |
+| console.checking.error | Couldn't reach the server. Check your connection and try again. (shown after 8 seconds or on failure, with a Try again button) |
+| console.title | Agents (page title) |
+| signin.noAccount.link | The Guide shows how. (link text; shown right after signin.noAccount, which in code ends at "...in Supabase.") |
 
 ## Agent Console: not authorized
 
@@ -236,6 +239,11 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | agents.error | Couldn't load the agents. Try again. |
 | agents.offline | You're offline. Agents need a connection. |
 | agents.signedInAs | Signed in as {email} |
+| agents.list | Agents (accessible name of the list) |
+| agents.guideLink | Open the Guide |
+| notauth.someone | this account (fallback when the email is unknown) |
+| common.error | Error (accessible name of an inline error group) |
+| common.opensNewTab | (opens in a new tab) (visually hidden, after external link text; leading space) |
 
 ## Agent Console: chat
 
@@ -243,6 +251,10 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 |---|---|
 | chat.title | Chat with {firstName} |
 | chat.back | Agents |
+| chat.you | You (name on the owner's message bubbles) |
+| chat.agentFallback | The agent (used only if an agent has no first name or id) |
+| chat.conversation | Conversation (accessible name of the message list) |
+| chat.composer.default | Message |
 | chat.composer.label | Message to {firstName} |
 | chat.send | Send |
 | chat.stop | Stop |
@@ -293,9 +305,15 @@ Wave 3: the `job.*` strings (running, done, paused, continue, error, offline) ar
 | review.file.stale | This file changed on the site after it was proposed. |
 | review.file.warning | Check this file |
 | review.file.counts | {a} added, {r} removed |
-| review.diff.added | added (hidden text) |
-| review.diff.removed | removed (hidden text) |
-| review.diff.unchanged | unchanged (hidden text) |
+| review.diff.added | Added:  (hidden text, trailing space is part of the string) |
+| review.diff.removed | Removed:  (hidden text, trailing space) |
+| review.diff.unchanged | Unchanged:  (hidden text, trailing space) |
+| review.diff.line | Line  (hidden text before the first line number of each block, trailing space) |
+| review.diff.region | Diff for {path} (accessible name of the scrollable diff region) |
+| review.files | {n} files (singular: 1 file). Accessible name of the file list. |
+| review.file.bytes | {n} bytes (singular: 1 byte). Part of the visible diff header. |
+| review.back | Back to chat |
+| review.stale.prompt | The site changed after your proposal, so approving may not work. Please read the current files again and propose the change again. (sent as the owner's message; used by the redo button in the stale notice) |
 | review.diff.gap | ... {n} unchanged lines |
 | review.expand | Show all {n} changed lines |
 | review.skipToActions | Skip to Send back and Approve |
@@ -315,7 +333,8 @@ Wave 3: the `job.*` strings (running, done, paused, continue, error, offline) ar
 | review.empty | This proposal has no changes. |
 | review.offline | You're offline. Approving and sending back need a connection. |
 | review.conflict | The site changed after this was proposed. Ask {firstName} to redo it. |
-| review.conflict.redo | Ask {firstName} to redo it |
+| review.conflict.redo | Ask {firstName} to redo it (also the button inside the stale notice) |
+| review.conflict.notApplicable | This change couldn't be applied to the site, so nothing was published. You can ask for a redo. (shown when GitHub refuses the commit itself; no {firstName}, so the code needs no new variable) |
 | review.rejectedPath | This proposal touches files agents aren't allowed to change. Nothing was published. |
 | review.alreadyApproved | This was already published. |
 | review.alreadyRejected | You already sent this back. |
@@ -331,6 +350,7 @@ Wave 3: the `job.*` strings (running, done, paused, continue, error, offline) ar
 | confirm.error.generic | Something went wrong and nothing was published. Try again. |
 | result.title | Committed {n} files (singular: Committed 1 file) |
 | result.body | Deploying now. The site updates in about a minute. |
+| result.deploying | Deploying... (status text beside the spinner; replaced by result.mayBeLive after 3 minutes) |
 | result.committed | Committed {n} files. Deploying now. |
 | result.mayBeLive | The site should be live now. |
 | result.openSite | Open the site |

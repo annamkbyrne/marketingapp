@@ -227,6 +227,64 @@ describe("approve: fix round", () => {
     expect(fakes.refUpdates()).toHaveLength(0);
   });
 
+  it("Kai L3/S3: the new commit SHA is saved on the 'committing' record BEFORE the ref update", async () => {
+    seed();
+    const real = fakes.fetchFn.getMockImplementation()!;
+    let atPatch: ProposalRecord | undefined;
+    fakes.fetchFn.mockImplementation(async (input, init) => {
+      if ((init?.method ?? "GET") === "PATCH") atPatch = stored();
+      return real(input, init);
+    });
+    const out = await (await approve()).json();
+    expect(out.status).toBe("committed");
+    expect(atPatch).toMatchObject({ status: "committing", commitSha: fakes.head(), decidedBy: "owner-1" });
+    expect(stored()).toMatchObject({ status: "committed", commitSha: fakes.head() });
+  });
+
+  it("Kai S3: the SHA saved before the ref update lets recovery match head even when main's content has moved on", async () => {
+    seed();
+    const map = globalThis.__SOLO_BLOBS__!;
+    const realSet = map.set.bind(map);
+    map.set = ((k: string, v: { data: string; metadata: Record<string, unknown>; etag: string }) => {
+      if (k === `proposals/${ID}` && v.data.includes('"status":"committed"')) throw new Error("blobs down");
+      return realSet(k, v);
+    }) as typeof map.set;
+    const sha = fakes.head();
+    expect((await approve()).status).toBe(200); // landed, but the 'committed' save failed
+    expect(stored()).toMatchObject({ status: "committing", commitSha: expect.stringMatching(/^d+\d$/) });
+    map.set = realSet as typeof map.set;
+    fakes.files[OLD] = "edited again after the commit\n"; // content-match can no longer prove it landed
+    approveClock.now = () => Date.now() + 3 * 60_000;
+    const res = await approve();
+    expect(await res.json()).toMatchObject({ status: "committed", commitSha: sha, commitUrl: `https://github.com/owner/repo/commit/${sha}` });
+    expect(fakes.refUpdates()).toHaveLength(1);
+    expect(logs.join("\n")).toContain("recovered_committed");
+  });
+
+  it("Kai: if saving the SHA fails, the approve carries on and commits (logged, content-match recovery still possible)", async () => {
+    seed();
+    const map = globalThis.__SOLO_BLOBS__!;
+    const realSet = map.set.bind(map);
+    map.set = ((k: string, v: { data: string; metadata: Record<string, unknown>; etag: string }) => {
+      if (k === `proposals/${ID}` && v.data.includes('"status":"committing"') && v.data.includes('"commitSha"')) throw new Error("blobs down");
+      return realSet(k, v);
+    }) as typeof map.set;
+    const res = await approve();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "committed", commitSha: fakes.head() });
+    expect(fakes.refUpdates()).toHaveLength(1);
+    expect(logs.join("\n")).toContain("commit_sha_not_recorded");
+    expect(stored().status).toBe("committed");
+  });
+
+  it("Kai S3: a stale 'committing' with a recorded SHA that is NOT head and content not on main → reset to pending, SHA dropped, commits once", async () => {
+    committingSince(3 * 60_000, { commitSha: "b".repeat(40) });
+    const out = await (await approve()).json();
+    expect(out).toMatchObject({ status: "committed", commitSha: fakes.head() });
+    expect(out.commitSha).not.toBe("b".repeat(40));
+    expect(fakes.refUpdates()).toHaveLength(1);
+  });
+
   it("Rook S3: a stale 'committing' that never landed → reset to pending (logged) and this approve commits once", async () => {
     committingSince(3 * 60_000);
     const res = await approve();

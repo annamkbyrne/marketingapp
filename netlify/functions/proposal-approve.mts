@@ -53,6 +53,8 @@ async function recoverStaleCommitting(gh: GitHubCfg, rec: ProposalRecord, etag: 
   const next: ProposalRecord = { ...rec, status: "pending" };
   delete next.decidedAt;
   delete next.decidedBy;
+  delete next.commitSha; // recorded before a ref update that never landed: not a real commit on main
+  delete next.commitUrl;
   if (!(await casProposal(rec.id, etag, next))) return { kind: "lost" };
   const reloaded = await loadProposal(rec.id);
   return reloaded && reloaded !== "invalid" && reloaded.etag ? { kind: "pending", record: reloaded.record, etag: reloaded.etag } : { kind: "lost" };
@@ -128,6 +130,8 @@ export default async (req: Request, context: Context): Promise<Response> => {
   }
 
   const base = rec;
+  // etag of the last write WE made to this record, so onCommitCreated can save the commit SHA as a compare-and-swap.
+  let heldEtag: string | undefined;
   const save = async (p: Proposal) => {
     const next: ProposalRecord = { ...base, ...decided, status: p.status };
     if (p.commitSha) {
@@ -138,7 +142,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
     if (p.conflictReason) next.conflictReason = p.conflictReason;
     if (p.status === "pending") { delete next.decidedAt; delete next.decidedBy; }
     try {
-      await setJSON("proposals", id, next);
+      heldEtag = (await setJSON("proposals", id, next)).etag;
     } catch (e) {
       // M1: the ref update already succeeded, so the commit is the truth. Don't fail the request or let the
       // caller reset anything; the record stays "committing" and S3 recovery marks it committed later.
@@ -151,17 +155,30 @@ export default async (req: Request, context: Context): Promise<Response> => {
     if (p.status === "pending") logEvent({ fn: FN, requestId, reason: "approve_reset_pending", result: "transient_failure", proposalId: id, userId });
   };
 
+  // Rook S3: record the new commit's SHA BEFORE the ref update, so a stale "committing" can be matched against head.
+  // Compare-and-swap on the etag of our own last write; if it fails (or Blobs is down) carry on: content-match recovery works.
+  const onCommitCreated = async (commitSha: string) => {
+    try {
+      if (!heldEtag) throw new Error("no etag");
+      const r = await setJSON("proposals", id, { ...base, ...decided, status: "committing", commitSha }, { onlyIfMatch: heldEtag });
+      if (!r.modified) throw new Error("etag mismatch");
+      heldEtag = r.etag;
+    } catch {
+      logEvent({ fn: FN, requestId, reason: "commit_sha_not_recorded", proposalId: id, userId, commitSha });
+    }
+  };
+
   try {
     const out = await approveAndCommit(
       {
         id: rec.id,
         agent: rec.agentId,
         summary: `${rec.summary} [${rec.id}]`, // proposal id in the commit message (T18); never the email
-        status: "pending", // we hold "committing" in Blobs; Kai's function re-checks pending on this copy
+        status: "committing", // as stored: we hold the compare-and-swap above
         files: rec.files.map((f) => ({ path: f.path, action: f.action, content: f.content ?? "", baseSha: f.baseSha })),
       },
       gh,
-      { validate: checkProposal, save },
+      { validate: checkProposal, save, onCommitCreated },
     );
     if (out.status === "committed") {
       const commitUrl = `https://github.com/${gh.repo}/commit/${out.commitSha}`;

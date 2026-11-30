@@ -192,9 +192,52 @@ describe("approveAndCommit", () => {
     expect(ref).toMatchObject({ status: "conflict", conflictReason: "branch-moved" });
   });
 
-  it("refuses a non-pending proposal (double click) before any request", async () => {
+  it("refuses an already decided proposal (committed, conflict, rejected) before any request", async () => {
     const { cfg, calls } = fakeGitHub(happy());
-    await expect(approveAndCommit(proposal({ status: "committing" }), cfg, { validate: ok, save: async () => {} })).rejects.toMatchObject({ status: 409 });
+    for (const status of ["committed", "conflict", "rejected"] as const)
+      await expect(approveAndCommit(proposal({ status }), cfg, { validate: ok, save: async () => {} })).rejects.toMatchObject({ status: 409 });
+    expect(calls).toHaveLength(0);
+  });
+
+  it("accepts the record as stored ('committing': the caller holds the compare-and-swap)", async () => {
+    const { cfg } = fakeGitHub(happy());
+    const out = await approveAndCommit(proposal({ status: "committing" }), cfg, { validate: ok, save: async () => {} });
+    expect(out).toMatchObject({ status: "committed", commitSha: "commit2" });
+  });
+
+  it("calls onCommitCreated with the new SHA after the commit POST and before the ref PATCH", async () => {
+    const { cfg, calls } = fakeGitHub(happy());
+    let seenAt: string[] = [];
+    const out = await approveAndCommit(proposal(), cfg, {
+      validate: ok,
+      save: async () => {},
+      onCommitCreated: async (sha) => { seenAt = [sha, ...calls.map((c) => `${c.method} ${c.path}`).slice(-1)]; },
+    });
+    expect(out.status).toBe("committed");
+    expect(seenAt).toEqual(["commit2", "POST /git/commits"]); // last call so far was the commit POST; PATCH not yet sent
+    expect(calls.at(-1)).toMatchObject({ method: "PATCH" });
+  });
+
+  it("carries on and commits when onCommitCreated rejects or throws", async () => {
+    for (const cb of [async () => { throw new Error("blobs down"); }, () => { throw new Error("sync"); }]) {
+      const { cfg, calls } = fakeGitHub(happy());
+      const out = await approveAndCommit(proposal(), cfg, { validate: ok, save: async () => {}, onCommitCreated: cb as () => Promise<void> });
+      expect(out).toMatchObject({ status: "committed", commitSha: "commit2" });
+      expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
+    }
+  });
+
+  it("does not call onCommitCreated when a conflict is found before the commit exists", async () => {
+    const { cfg } = fakeGitHub(happy({ "GET /contents/content/blog/old.md": () => json({ type: "file", sha: "CHANGED" }) }));
+    const cb = vi.fn(async () => {});
+    expect((await approveAndCommit(proposal(), cfg, { validate: ok, save: async () => {}, onCommitCreated: cb })).status).toBe("conflict");
+    expect(cb).not.toHaveBeenCalled();
+  });
+
+  it("uses the shared READ_DENY from allowlist: dot-folders are refused too", async () => {
+    const { cfg, calls } = fakeGitHub(happy());
+    await expect(approveAndCommit(proposal({ files: [{ path: ".github/workflows/x.yml", action: "create", content: "", baseSha: null }] }), cfg, { validate: ok, save: async () => {} })).rejects.toMatchObject({ status: 422 });
+    await expect(readFile(cfg, "docs/.hidden.md")).rejects.toMatchObject({ status: 403 });
     expect(calls).toHaveLength(0);
   });
 
