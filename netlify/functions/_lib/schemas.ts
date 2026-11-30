@@ -4,7 +4,7 @@
 // schema (they are what a handoff used to carry) but sanitizeHistory() drops them, so nothing from the browser is
 // ever executed or replayed as a tool call (Rook T11).
 import { z } from "zod";
-import { LIMITS } from "./allowlist";
+import { INVISIBLE_CHARS, LIMITS } from "./allowlist";
 
 export const AGENT_ID = /^[a-z0-9-]{1,64}$/;
 /** Exactly what newProposalId() makes: "p_" + 16 random bytes as base64url (Rook N1). */
@@ -68,7 +68,14 @@ const RepoPath = z.string().min(1).max(LIMITS.maxPathLength);
 
 export const ProposeInputSchema = z
   .object({
-    summary: z.string().trim().min(1).max(200).refine((s) => !/[\r\n]/.test(s), "one line"),
+    // Rook R3: the summary becomes the commit message and the proposal title, so no hidden or bidi characters.
+    summary: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine((s) => !/[\r\n]/.test(s), "one line")
+      .refine((s) => !INVISIBLE_CHARS.test(s), "no invisible or bidi characters"),
     files: z
       .array(
         z.object({
@@ -94,7 +101,7 @@ export const ProposalRecordSchema = z.object({
   version: z.literal(1),
   status: ProposalStatus,
   agentId: z.string().regex(AGENT_ID),
-  summary: z.string().min(1).max(200),
+  summary: z.string().min(1).max(200).refine((s) => !INVISIBLE_CHARS.test(s)), // Rook R3: a tampered record fails
   files: z
     .array(
       z.object({

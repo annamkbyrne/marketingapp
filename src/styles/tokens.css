@@ -77,6 +77,11 @@
      at 200% text the tab bar grows, and the clearance that keeps content out from under it grows with it.
      At the default 16 px root these equal the old 56 px and 60 px, so nothing changes at 100%. */
   --header-h: 3.5rem;             /* 56 px at 100% */
+  /* Scroll clearance for the sticky header (WCAG 2.4.11). --header-h is only the header's MINIMUM height (one row).
+     At 390 px and narrower the brand and nav wrap to two rows (measured 93 px), so scroll-padding-top must cover
+     the wrapped header, not the one-row minimum. 6rem = 96 px at 100% text (plus the 16 px gap = 112 px, over 93 px);
+     it scales with text size. The header's own look is unchanged (it still uses --header-h). */
+  --header-scroll-pad: 6rem;
   --tabbar-h: 3.75rem;            /* 60 px at 100%: content box, links + 4 px padding each side */
   --tabbar-total: calc(var(--tabbar-h) + 2px);   /* rendered height: plus the 1 px glass border top and bottom (measured 62) */
   --tabbar-offset: max(12px, env(safe-area-inset-bottom));

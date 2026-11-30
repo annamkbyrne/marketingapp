@@ -286,6 +286,18 @@ describe("approve: fix round", () => {
     expect(fakes.refUpdates()).toHaveLength(1);
   });
 
+  it("Rook R2: content on main but the recorded commitSha is NOT head → committed with commitSha and commitUrl dropped", async () => {
+    committingSince(3 * 60_000, { commitSha: "b".repeat(40), commitUrl: `https://github.com/owner/repo/commit/${"b".repeat(40)}` });
+    fakes.files[OLD] = NEW_TEXT; // landed some other way; "bbbb…" may never have reached main
+    fakes.files["content/blog/new.md"] = "# New\n";
+    const res = await approve();
+    expect(await res.json()).toMatchObject({ status: "committed", commitSha: null, commitUrl: null });
+    expect(fakes.refUpdates()).toHaveLength(0);
+    expect(stored().status).toBe("committed");
+    expect(stored().commitSha).toBeUndefined();
+    expect(stored().commitUrl).toBeUndefined();
+  });
+
   it("Rook S3: a stale 'committing' that never landed → reset to pending (logged) and this approve commits once", async () => {
     committingSince(3 * 60_000);
     const res = await approve();

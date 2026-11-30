@@ -31,8 +31,10 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* WCAG 2.4.11: a focused element is never hidden under the sticky header or the floating tab bar. */
-  scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top) + var(--space-4));
+  /* WCAG 2.4.11: a focused element is never hidden under the sticky header or the floating tab bar.
+     Uses --header-scroll-pad (covers the header wrapped to two rows), not --header-h (one-row minimum).
+     The short-viewport rule further down (max-height: 40rem, header static) overrides this and comes later. */
+  scroll-padding-top: calc(var(--header-scroll-pad) + env(safe-area-inset-top) + var(--space-4));
   scroll-padding-bottom: calc(var(--tabbar-clearance) + var(--space-4));
 }
 body {
@@ -93,6 +95,9 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .prose blockquote { margin-inline: 0; padding-inline-start: var(--space-4); border-inline-start: 3px solid var(--color-border-strong); }
 .prose img { height: auto; border-radius: var(--radius-md); }
 .prose code, .prose pre { font-family: var(--font-mono); font-size: var(--text-code); }
+/* Inline code (not code blocks) wraps anywhere so long paths and URLs never force sideways scroll (1.4.10).
+   pre keeps its own overflow-x scroll; .diff__code is white-space: pre, so it is unaffected. */
+:not(pre) > code { overflow-wrap: anywhere; }
 .prose pre { overflow-x: auto; padding: var(--space-4); background: var(--color-surface-sunken); border-radius: var(--radius-md); }
 
 /* ================= Header (solid: it is chrome but the reading context stays calm) ================= */
@@ -153,18 +158,29 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
   width: min(30rem, calc(100% - 2 * max(var(--space-4), env(safe-area-inset-left))));
   margin-inline: auto; padding: var(--space-1); border-radius: var(--radius-pill);
 }
-.tabbar__list { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0; list-style: none; }
+/* The grid items are the <li>s. With plain 1fr their automatic minimum is the widest unbreakable label, so at
+   200% text the four tabs asked for 355 px whatever the viewport (1.4.4, 1.4.10). minmax(0, 1fr) lets the
+   columns shrink to equal shares; the label then wraps (see .tabbar__label). */
+.tabbar__list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.tabbar__list > li { min-width: 0; }
 .tabbar__link {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: calc(var(--tabbar-h) - 2 * var(--space-1)); min-width: var(--target-min);
+  min-height: calc(var(--tabbar-h) - 2 * var(--space-1)); min-width: min(var(--target-min), 100%);
   border-radius: var(--radius-pill); color: var(--color-text-muted); text-decoration: none;
   font-size: var(--text-caption); font-weight: var(--weight-semibold); line-height: 1.2;
   transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
-.tabbar__icon { width: 1.5rem; height: 1.5rem; fill: currentColor; }
+.tabbar__icon { width: 1.5rem; height: 1.5rem; fill: currentColor; flex: none; }
+.tabbar__label { min-width: 0; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
 .tabbar__link[aria-current="page"] { background: var(--color-accent-tint); color: var(--color-accent); }  /* pill + color + aria, never color alone */
 .tabbar__link:active { transform: scale(0.96); }
 @media (hover: hover) { .tabbar__link:hover:not([aria-current="page"]) { background: var(--color-hover); } }
+/* Large text on a narrow screen. rem in a media query follows the user's text size: 19rem is 304 px at 100%
+   (no phone, so the 100% look is untouched) and 608 px at 200%, 456 px at 150%. Only then: smaller bar margins
+   and padding give the four tabs more room, so labels wrap less. Height stays at the 44 px minimum or taller. */
+@media (max-width: 19rem) {
+  .tabbar { width: min(30rem, calc(100% - 2 * max(var(--space-2), env(safe-area-inset-left)))); padding: 2px; }
+}
 
 /* ================= Buttons ================= */
 .btn {

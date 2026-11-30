@@ -32,6 +32,7 @@ export const WRITE_DENY: readonly RegExp[] = [
   /^\.git(ignore|attributes|modules)?(\/|$)/, /^CLAUDE\.md$/, /^README\.md$/,
   /^docs\/(README|expert-roster|agent-brains|content-plan|0\d-[a-z0-9-]+)\.md$/, /^docs\/(adr|security|design)\//,
   /^docs\/guides\//, // Rook S1: owner guides are reviewed docs, not agent-writable
+  /^docs\//, // Rook R5: nothing under docs/ is agent-writable (the specific rules above stay for clarity)
   /(^|\/)\.env/, /(^|\/)\./, // no dotfiles or dot-directories anywhere
   /\.(m?js|cjs|ts|mts|cts|tsx|jsx|astro|html?|svg|css|json|toml|ya?ml|sh)$/i,
 ];
@@ -60,6 +61,15 @@ export function checkPath(path: string): Verdict {
 /** Hard reject: script tags in Markdown would run on the same origin as the console token (T1). */
 const MD_REJECT: readonly { re: RegExp; label: string }[] = [{ re: /<\s*script\b/i, label: "<script>" }];
 
+/**
+ * Rook S6 + R3: characters that render differently from how they read (Trojan Source bidi controls), or not at all:
+ * soft hyphen, Arabic letter mark, Mongolian vowel separator, zero-width and directional marks, word joiner and
+ * invisible operators (U+2060-2064), bidi isolates, BOM, and Unicode TAG characters (U+E0000-E007F, "ASCII
+ * smuggling": text the owner can't see but the next agent reading the file can). ZWJ inside emoji also matches;
+ * acceptable for a warning. Not global (no /g), so .test() has no lastIndex state.
+ */
+export const INVISIBLE_CHARS = /[\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]|[\u{E0000}-\u{E007F}]/u;
+
 /** Warnings shown to the owner in the diff view. They don't block, but the owner must see them. */
 const MD_WARN: readonly { re: RegExp; label: string }[] = [
   { re: /<\s*iframe\b/i, label: "<iframe>" },
@@ -74,7 +84,7 @@ const MD_WARN: readonly { re: RegExp; label: string }[] = [
   { re: /javascript\s*:/i, label: "javascript: link" },
   { re: /data\s*:\s*text\/html/i, label: "data:text/html link" },
   // Rook S6: text that renders differently from how it reads (Trojan Source style) or hides content.
-  { re: /[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/, label: "invisible or bidi characters" },
+  { re: INVISIBLE_CHARS, label: "invisible or bidi characters" },
 ];
 
 export function scanContent(content: string): { reject: string | null; warnings: string[] } {
@@ -112,7 +122,7 @@ export function checkProposal(files: ProposedFile[]): Verdict {
 /** Agents may READ (never write) text files under these prefixes. knowledge/ is already in the prompt. */
 export const READ_PREFIXES: readonly string[] = ["content/", "docs/"];
 export const READ_EXT = /\.(md|txt|json|ya?ml|csv)$/i;
-/** Never readable, whatever the prefix says (defense in depth; github.ts keeps its own copy too). */
+/** Never readable, whatever the prefix says (defense in depth). The only copy: github.ts imports it from here. */
 export const READ_DENY: readonly RegExp[] = [/(^|\/)\.env/, /\.(pem|key)$/i, /(^|\/)\./];
 /** Plain path characters only, so a path can be quoted in a tool result without escaping. */
 const READ_CHARS = /^[A-Za-z0-9._\/-]+$/;
