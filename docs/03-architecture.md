@@ -213,11 +213,11 @@ Use `getStore({ name, consistency: "strong" })` for all of these: eventual consi
 | `GITHUB_TOKEN` | agent-chat (read tools), proposal-get, proposal-approve | **yes** | Fine-grained PAT, this repo only, Contents read/write (doc 4) |
 | `GITHUB_REPO` | same | no | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | same | no | `main` |
-| `SUPABASE_URL` | config, every console function (`getUser`), and the browser (returned by `/api/config`) | no | The one Supabase origin that both the functions and the browser's supabase-js call. Without a custom domain: the project URL `https://<project-ref>.supabase.co`. **With a custom domain: the custom domain** (see below). Must match `https://<ref>.supabase.co` or equal `SUPABASE_CUSTOM_DOMAIN` exactly, else 503. Local mock only when test overrides are allowed |
+| `SUPABASE_URL` | config, every console function (`getUser`), and the browser (returned by `/api/config`) | no | **Always the project URL** `https://<project-ref>.supabase.co`, with or without a custom domain (see below). Anything else is rejected: 503 `not_configured`, log `config_invalid`. Local mock only when test overrides are allowed |
 | `SUPABASE_ANON_KEY` | config, every console function | no (public by design) | Returned to the browser by `/api/config`. Never set `SUPABASE_SERVICE_ROLE_KEY` |
 | `DAILY_TOKEN_BUDGET` | budget check | no | Optional; default `2000000` |
 | `CONSOLE_OWNER_IDS` | every console function | no | Optional comma-separated Supabase user ids, on top of the role check |
-| `SUPABASE_CUSTOM_DOMAIN` | config, every console function | no | Optional. The Supabase custom domain as an `https://` origin, no path (for example `https://auth.example.com`). It is never called by itself. It does two things: it lets `SUPABASE_URL` be a non-`*.supabase.co` origin (only if the two are equal), and it adds a second accepted token issuer. Leave it unset if there is no custom domain |
+| `SUPABASE_CUSTOM_DOMAIN` | config, every console function | no | Optional. The Supabase custom domain as an `https://` origin, no path (for example `https://auth.example.com`). The functions never call it. It does one thing: it adds a second accepted token issuer. Leave it unset if there is no custom domain |
 
 All functions read env only through `netlify/functions/_lib/config.ts`.
 

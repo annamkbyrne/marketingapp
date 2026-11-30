@@ -64,10 +64,10 @@ For each variable:
 | `GITHUB_TOKEN` | Yes | The token from Part 4 |
 | `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
-| `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. Use this unless you have a Supabase custom domain. If you do, use the custom domain instead. See [Supabase setup](supabase-setup.md), Part 2 and [Optional: custom domain](supabase-setup.md#optional-custom-domain-for-supabase). |
+| `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. Always this, even if you use a Supabase custom domain. See [Supabase setup](supabase-setup.md), Part 2 and [Optional: custom domain](supabase-setup.md#optional-custom-domain-for-supabase). |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase anon (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. The most Claude tokens the console may use in one UTC day. Leave it out to use `2000000`. |
-| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. With a custom domain, set it to the `https://` address of that domain. In the recommended setup, `SUPABASE_URL` is the same address. In the fallback setup, `SUPABASE_URL` stays the Project URL. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. With a custom domain, set it to the `https://` address of that domain, with no path. `SUPABASE_URL` stays the Project URL. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). |
 | `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. Find your ID in [Supabase setup](supabase-setup.md), under "Optional: your user ID for CONSOLE_OWNER_IDS". |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
