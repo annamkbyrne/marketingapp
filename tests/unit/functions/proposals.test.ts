@@ -62,7 +62,7 @@ describe("GET /api/proposals/:id", () => {
 
   it("400 for a malformed id (incl. traversal), 404 for unknown, 404 for a tampered record (§5.23)", async () => {
     for (const id of ["../../etc", "p_short", "123e4567-e89b-12d3-a456-426614174000", "p_AAAAAAAAAAAAAAAA/../x"]) expect((await get(id)).status).toBe(400);
-    expect((await get("p_UNKNOWNUNKNOWNUNKNOWN")).status).toBe(404);
+    expect((await get("p_UNKNOWNUNKNOWNUNKNOWNX")).status).toBe(404);
     globalThis.__SOLO_BLOBS__!.set(`proposals/${ID}`, { data: JSON.stringify({ id: ID, status: "pending" }), metadata: {}, etag: "x" });
     expect((await get()).status).toBe(404);
   });
@@ -120,7 +120,7 @@ describe("POST /api/proposals/:id/approve", () => {
     fakes.files[OLD] = "moved\n";
     const res = await approve();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "conflict", files: [OLD] });
+    expect(await res.json()).toEqual({ status: "conflict", files: [OLD], reason: "file-changed" });
     expect(fakes.calls.github.some((c) => c.method !== "GET")).toBe(false);
     expect(stored()).toMatchObject({ status: "conflict", conflictPaths: [OLD] });
   });
@@ -128,7 +128,7 @@ describe("POST /api/proposals/:id/approve", () => {
   it("main moved between commit and ref update → conflict, never force (§5.21)", async () => {
     seed();
     fakes.gh.moveMainBeforePatch = true;
-    expect(await (await approve()).json()).toEqual({ status: "conflict", files: [] });
+    expect(await (await approve()).json()).toEqual({ status: "conflict", files: [], reason: "branch-moved" });
     expect(fakes.refUpdates()).toHaveLength(1);
     expect(fakes.refUpdates()[0].body.force).toBe(false);
   });
@@ -164,7 +164,7 @@ describe("POST /api/proposals/:id/approve", () => {
   });
 
   it("404 for an unknown proposal, 400 for a bad id", async () => {
-    expect((await approve({}, "p_UNKNOWNUNKNOWNUNKNOWN")).status).toBe(404);
+    expect((await approve({}, "p_UNKNOWNUNKNOWNUNKNOWNX")).status).toBe(404);
     expect((await approve({}, "../x")).status).toBe(400);
   });
 });

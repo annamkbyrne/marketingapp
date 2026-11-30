@@ -4,7 +4,7 @@ import { checkPath, checkProposal, scanContent, LIMITS } from "../../../netlify/
 describe("write allow-list (Atlas Wave 2 + Rook §3.8, §5.25-26)", () => {
   it.each([
     "content/blog/x.md", "content/articles/price-your-first-offer.md", "content/trainings/a-1.md",
-    "content/resources/checklist.md", "docs/guides/local-setup.md",
+    "content/resources/checklist.md",
   ])("allows %s", (p) => expect(checkPath(p)).toEqual({ ok: true }));
 
   it.each([
@@ -12,7 +12,9 @@ describe("write allow-list (Atlas Wave 2 + Rook §3.8, §5.25-26)", () => {
     "src/pages/agents/index.astro", "knowledge/x.md", ".claude/agents/x.md", "docs/04-agent-console.md", "docs/README.md",
     "docs/security/x.md", "src/styles/../pages/agents/x.css", "content/blog/x.js",
     // Atlas: src/styles and docs/*.md are no longer writable
-    "src/styles/components.css", "src/styles/x.css", "docs/new-doc.md", "docs/adr/0004-x.md", "docs/design/api.md",
+    "src/styles/components.css", "src/styles/x.css", "docs/new-doc.md",
+    // Rook S1 (fix round): owner guides are not agent-writable
+    "docs/guides/x.md", "docs/guides/local-setup.md", "docs/adr/0004-x.md", "docs/design/api.md",
     // code, config, infra
     "netlify/functions/proposal-approve.mts", "netlify/functions/_lib/allowlist.ts", "netlify.toml", ".github/workflows/x.yml",
     "package.json", "package-lock.json", "astro.config.mjs", "tsconfig.json", "public/sw.js", "public/_headers",

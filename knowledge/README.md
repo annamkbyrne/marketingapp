@@ -35,7 +35,7 @@ npm test            # unit examples (node --test) + browser examples (Playwright
 | `performance-engineer` | 2 | `budgets.json`, `lab-vitals.spec.mjs` | developer.mozilla.org, playwright.dev, web.dev |
 | `qa-engineer` | 1 | `delayed-library.html`, `mock-console-api.spec.mjs`, `web-first-assertions.spec.mjs` | playwright.dev |
 | `release-manager` | 2 | `incident-rollback.md`, `release-record.md` | docs.netlify.com, keepachangelog.com |
-| `security-expert` | 3 | `allowlist.mts`, `allowlist.test.mts`, `password-hash.mts`, `password-hash.test.mts`, `session-and-csrf.mts`, `session-and-csrf.test.mts` | cheatsheetseries.owasp.org, docs.github.com, genai.owasp.org |
+| `security-expert` | 4 | `allowlist.mts`, `allowlist.test.mts`, `password-hash.mts`, `password-hash.test.mts`, `session-and-csrf.mts`, `session-and-csrf.test.mts` | cheatsheetseries.owasp.org, docs.github.com, genai.owasp.org, supabase.com |
 | `software-architect` | 1 | `adr-0001-static-front-end-plus-functions.md`, `interface-spec-proposal-approve.md` | adr.github.io, docs.astro.build, docs.netlify.com |
 | `technical-writer` | 1 | `CHANGELOG.example.md`, `guide-set-environment-variables.md` | developers.google.com, diataxis.fr, keepachangelog.com |
 | `ui-designer-apple-liquid-glass` | 3 | `glass-tab-bar.html`, `glass.spec.mjs`, `tokens.css` | developer.apple.com, developer.mozilla.org, playwright.dev |

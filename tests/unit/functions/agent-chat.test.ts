@@ -8,6 +8,26 @@ import {
 } from "./harness";
 
 const EXISTING = "content/blog/one-next-step-per-page.md";
+
+/** A Markdown file whose front matter passes the site's content schema for `folder` (Arlo H1). */
+export function validMd(folder: "blog" | "articles" | "trainings" | "resources", slug: string, body = "Body text.\n", extra = ""): string {
+  const shared = [
+    `title: A useful title for ${slug}`, `slug: ${slug}`,
+    "summary: A summary of at least twenty characters for the card.", "outcome: You can do one specific thing.",
+    "topics: [pricing]", "level: start", "minutes: 4", "access: public", "published: 2026-12-01",
+    'next_step: { label: "Read the next one", href: /library/ }',
+    "takeaways:", "  - First takeaway.", "  - Second takeaway.", "  - Third takeaway.",
+  ];
+  const typed: Record<string, string[]> = {
+    blog: ["type: blog", "author: The Solo Journal"],
+    articles: ["type: article"],
+    trainings: ["type: training", "series: first-offer", "lesson: 1", "action_steps:", "  - Do the first thing."],
+    resources: ["type: resource", `file: /files/${slug}.pdf`, "file_type: pdf", "file_size_kb: 120"],
+  };
+  return `---\n${[...typed[folder], ...shared].join("\n")}${extra ? `\n${extra}` : ""}\n---\n${body}`;
+}
+const OLD_MD = validMd("blog", "one-next-step-per-page", "Old intro.\n");
+const NEW_MD = validMd("blog", "one-next-step-per-page", "New intro.\n");
 const body = (messages: unknown[], agentId = "content-editor") => JSON.stringify({ agentId, messages });
 const chat = (b: string, o: Parameters<typeof req>[1] = {}) => handler(req("/api/agent-chat", { method: "POST", body: b, ...o }), ctx());
 const proposals = () => [...globalThis.__SOLO_BLOBS__!.entries()].filter(([k]) => k.startsWith("proposals/")).map(([, v]) => JSON.parse(v.data));
@@ -19,7 +39,7 @@ let logs: string[];
 const saved = { ...chatLimits };
 beforeEach(() => {
   logs = captureLogs(); setTestEnv(); resetBlobs();
-  fakes = installFakes({ files: { [EXISTING]: "---\ntitle: One step\n---\nOld intro.\n" } });
+  fakes = installFakes({ files: { [EXISTING]: OLD_MD } });
 });
 afterEach(() => {
   Object.assign(chatLimits, saved);
@@ -31,7 +51,7 @@ afterEach(() => {
 describe("POST /api/agent-chat", () => {
   it("streams text, saves an allow-listed proposal with baseSha from GitHub, and ends with done", async () => {
     fakes.claudeScript.push(
-      propose("toolu_1", [{ path: EXISTING, action: "update", content: "---\ntitle: One step\n---\nNew intro.\n" }]),
+      propose("toolu_1", [{ path: EXISTING, action: "update", content: NEW_MD }]),
       claudeSse([{ type: "text", text: " Ready for review." }], "end_turn"),
     );
     const res = await chat(body([{ role: "user", content: "Propose a better intro" }]));
@@ -92,8 +112,8 @@ describe("POST /api/agent-chat", () => {
 
   it("rejects create on an existing file and update of a missing one (keeps baseSha honest)", async () => {
     fakes.claudeScript.push(
-      propose("toolu_3", [{ path: EXISTING, action: "create", content: "x" }]),
-      propose("toolu_4", [{ path: "content/blog/nope.md", action: "update", content: "x" }]),
+      propose("toolu_3", [{ path: EXISTING, action: "create", content: NEW_MD }]),
+      propose("toolu_4", [{ path: "content/blog/nope.md", action: "update", content: validMd("blog", "nope") }]),
       claudeSse([{ type: "text", text: "ok" }], "end_turn"),
     );
     await readSse(await chat(body([{ role: "user", content: "go" }])));
@@ -113,7 +133,10 @@ describe("POST /api/agent-chat", () => {
     );
     await readSse(await chat(body([{ role: "user", content: "read" }])));
     const [r1, r2, r3] = fakes.calls.anthropic[1].body.messages.at(-1).content;
-    expect(r1.content).toContain(`<file path="${EXISTING}">`);
+    // Rook N3: a random tag per call, so the file text can't close the wrapper.
+    const tag = /^<(file-[0-9a-f]{12}) path="([^"]+)">\n/.exec(r1.content);
+    expect(tag?.[2]).toBe(EXISTING);
+    expect(r1.content).toContain(`\n</${tag![1]}>\n`);
     expect(r1.content).toContain("Old intro.");
     expect(r2).toMatchObject({ is_error: true });
     expect(r3.content).toContain(EXISTING);
@@ -146,7 +169,7 @@ describe("POST /api/agent-chat", () => {
 
   it("budget crossed mid-conversation → the loop stops before the next turn (§5.30)", async () => {
     setTestEnv({ DAILY_TOKEN_BUDGET: "100" }); // one fake turn uses 120
-    fakes.claudeScript.push(propose("toolu_5", [{ path: "content/blog/new-post.md", action: "create", content: "# New\n" }]), claudeSse([{ type: "text", text: "never" }], "end_turn"));
+    fakes.claudeScript.push(propose("toolu_5", [{ path: "content/blog/new-post.md", action: "create", content: validMd("blog", "new-post") }]), claudeSse([{ type: "text", text: "never" }], "end_turn"));
     const events = await readSse(await chat(body([{ role: "user", content: "go" }])));
     expect(fakes.calls.anthropic).toHaveLength(1);
     expect(events.at(-2)).toEqual({ event: "error", data: { code: "budget_exceeded", message: expect.any(String) } });
@@ -156,7 +179,7 @@ describe("POST /api/agent-chat", () => {
   it("deadline passed after a tool turn → handoff with text-only messages, then done (api.md, ADR 0003 §6)", async () => {
     let t = 0;
     Object.assign(chatLimits, { now: () => (t += 50_000) }); // start, then 50 s later after the tool turn
-    fakes.claudeScript.push(propose("toolu_6", [{ path: "content/blog/new-post.md", action: "create", content: "# New\n" }]));
+    fakes.claudeScript.push(propose("toolu_6", [{ path: "content/blog/new-post.md", action: "create", content: validMd("blog", "new-post") }]));
     const events = await readSse(await chat(body([{ role: "user", content: "big job" }])));
     const handoff = events.find((e) => e.event === "handoff")!;
     expect(handoff.data.reason).toBe("deadline");
@@ -179,7 +202,7 @@ describe("POST /api/agent-chat", () => {
     const ev = await readSse(await chat(body([{ role: "user", content: "x" }])));
     expect(ev.at(-2)!).toMatchObject({ event: "error", data: { code: "upstream_error" } });
     expect(JSON.stringify(ev)).not.toContain("sk-ant-leak");
-    expect(await acquireChatLock("owner-1")).toBe(true); // released after the error (§5.31)
+    expect(await acquireChatLock("owner-1")).toBeTruthy(); // released after the error (§5.31)
   });
 
   it("a second concurrent stream for the same user → 429; the lock is released when the first ends (§5.31)", async () => {
@@ -208,6 +231,6 @@ describe("POST /api/agent-chat", () => {
     await vi.waitFor(() => expect(seenSignal).toBeDefined());
     await reader.cancel();
     await vi.waitFor(() => expect(seenSignal!.aborted).toBe(true));
-    await vi.waitFor(async () => expect(await acquireChatLock("owner-1")).toBe(true));
+    await vi.waitFor(async () => expect(await acquireChatLock("owner-1")).toBeTruthy());
   });
 });

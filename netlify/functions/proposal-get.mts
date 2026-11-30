@@ -83,7 +83,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
     return json(200, {
       id: p.id, status: p.status, agentId: p.agentId, summary: p.summary, createdAt: p.createdAt,
       baseCommit: p.baseCommit, headCommit, files,
-      commitSha: p.commitSha ?? null, commitUrl: p.commitUrl ?? null, conflictPaths: p.conflictPaths ?? [],
+      commitSha: p.commitSha ?? null, commitUrl: p.commitUrl ?? null, conflictPaths: p.conflictPaths ?? [], conflictReason: p.conflictReason ?? null,
     });
   } catch (e) {
     logEvent({ fn: FN, requestId, status: 502, reason: "upstream_error", proposalId: id, upstreamStatus: e instanceof GitHubError ? e.status : undefined });

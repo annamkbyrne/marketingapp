@@ -18,7 +18,7 @@ Do them once before go-live, and again after any change to sign-in, headers or t
    5. Set **Deploy Previews** to `console-preview`. Set **Branch deploys** to `console-preview` too. Leave **Local development (Netlify CLI)** as it is.
    6. Keep **Scopes** on **Functions** only. Select **Save**.
    7. Trigger a fresh Deploy Preview (push a new commit to the pull request, or use **Deploys**, then **Trigger deploy**). Variable changes only apply to deploys built after the change.
-   8. Confirm before you continue. Open the new preview, sign in, and ask an agent to list a file. In the function logs, the branch it reads must be `console-preview`. If you cannot confirm, or you see `main`, do **not** run V3 or V4. Tell the agent team.
+   8. Confirm before you continue. Open the variable again and check that the **Deploy Previews** row shows `console-preview` and the **Production** row shows `main`. Then check that the preview you will test was built after you saved (its deploy time is later than the change). If anything is unclear, do **not** run V3 or V4. Tell the agent team.
    9. After V3 and V4, the test commits sit on `console-preview`, not on the live site. Never merge `console-preview` into `main`.
 
 ## V1: password sign-in works
