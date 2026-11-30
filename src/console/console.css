@@ -1,0 +1,81 @@
+/* Agent Console styles (Quinn). Console-only; Sable's tokens.css + components.css provide the base.
+   Lives in src/console/, which is outside every agent-writable path (Rook T12b), so a proposal can't restyle
+   the review screen to hide diff lines. Semantic tokens only. */
+
+.console { padding-block: var(--space-6) calc(var(--space-6) + var(--tabbar-clearance, 0px)); }
+.console-view > * + * { margin-top: var(--space-4); }
+.console h1:focus, .console h2:focus, .console-actions:focus { outline: none; }
+.console h1:focus-visible, .console h2:focus-visible { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+
+.console-banner { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-warn-bg); color: var(--color-text); }
+.console-notice { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+.console-notice--warn { background: var(--color-warn-bg); border-width: 2px; margin: 0; border-radius: 0; border-inline: 0; }
+.console-banner-block { padding: var(--space-4); border: 2px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-warn-bg); display: grid; gap: var(--space-3); }
+.console-error, .console-inline-error { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-4); border: 2px solid var(--color-danger); border-radius: var(--radius-md); background: var(--color-surface); }
+.console-tag { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); font-size: var(--text-footnote); font-weight: var(--weight-semibold); }
+.console-h3 { font-size: var(--text-title3); line-height: var(--leading-tight); margin: 0; }
+.console-linkbtn { min-height: var(--target-min); padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; justify-self: start; }
+.console-check { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target-min); }
+.console-check input { width: 1.25rem; height: 1.25rem; }
+
+/* skeletons: decorative only (aria-hidden in markup) */
+.console-skeletons { display: grid; gap: var(--space-3); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.console-skeletons > * { height: 5rem; border-radius: var(--radius-md); background: var(--color-surface-sunken); }
+
+/* sign in */
+.console-signin { max-width: 28rem; margin-inline: auto; }
+.console-signin .btn { min-height: 48px; }
+
+/* agent list */
+.console-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); align-items: flex-start; }
+.console-account { display: grid; gap: var(--space-1); justify-items: end; }
+.console-agents { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+@media (min-width: 48rem) { .console-agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.console-agent { display: grid; gap: var(--space-2); align-content: start; height: 100%; }
+.console-agent__name { font-size: var(--text-title2); margin: 0; }
+.console-agent__meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; }
+.console-agent__id code { font-family: var(--font-mono); font-size: var(--text-footnote); overflow-wrap: anywhere; }
+.console-agent__chat { min-height: 48px; margin-top: var(--space-2); }
+.console-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.console-knowledge h3 { font-size: var(--text-callout); margin: var(--space-2) 0 var(--space-1); }
+.console-knowledge ul { margin: 0; padding-inline-start: var(--space-4); font-size: var(--text-footnote); overflow-wrap: anywhere; }
+
+/* chat */
+.console-topbar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.console-topbar h1 { font-size: var(--text-title2); margin: 0; }
+.console-topbar p { margin: 0; }
+.console-thread { padding-bottom: var(--space-4); }
+.console-thread > li:not(.bubble) { justify-self: stretch; }
+.console-empty p { margin: 0 0 var(--space-3); }
+.console-suggest { margin: 0; padding: 0; list-style: none; }
+.console-typing { display: flex; gap: var(--space-2); align-items: center; color: var(--color-text-muted); font-size: var(--text-footnote); }
+.console-handoff section, .console-proposal { display: grid; gap: var(--space-3); padding: var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface); }
+.console-proposal p { margin: 0; }
+.console-card-status:empty { display: none; }
+.console-jump { position: sticky; bottom: calc(var(--tabbar-clearance, 0px) + 5rem); margin-inline-start: auto; display: flex; }
+.chat-compose .textarea { max-height: 40vh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .console-typing .typing { display: none; } }
+
+/* review */
+.console-summary { font-size: var(--text-title3); }
+.console-filelist { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-2); }
+.console-filelist code, .console-pathlist code { overflow-wrap: anywhere; }
+.console-diff { margin-top: var(--space-4); }
+.console-diff .diff__body { min-width: 0; }
+.console-diff .diff__code { white-space: pre-wrap; overflow-wrap: anywhere; }   /* flows §2.6: wrap, no horizontal scroll at 200% */
+.console-diff .diff__scroll { overflow-x: visible; }
+.console-gap .diff__code { color: var(--color-text-muted); font-style: italic; background: var(--color-surface-sunken); }
+.console-actions { position: sticky; bottom: var(--tabbar-clearance, 0px); z-index: 5; display: grid; gap: var(--space-2); margin-top: var(--space-6); padding: var(--space-3) 0 max(var(--space-3), env(safe-area-inset-bottom)); background: var(--color-bg); border-top: 1px solid var(--color-border-strong); max-height: 40vh; }
+.console-actions__row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.console-actions__row .btn { flex: 1 1 10rem; min-height: var(--target-min); }
+.console-danger-outline { color: var(--color-danger); border-color: var(--color-danger); border-width: 2px; }
+.console-skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* confirm sheet */
+.console-pathlist { margin: 0; padding-inline-start: var(--space-4); max-height: 30vh; overflow-y: auto; display: grid; gap: var(--space-1); }
+.console-sheet-actions { position: sticky; bottom: 0; background: inherit; }
+dialog.sheet { max-height: 90vh; overflow-y: auto; }
+
+/* result */
+.console-deploying { display: flex; gap: var(--space-2); align-items: center; }
+.console-links { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-2); }
