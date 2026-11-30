@@ -47,7 +47,14 @@ async function recoverStaleCommitting(gh: GitHubCfg, rec: ProposalRecord, etag: 
   const landed = (rec.commitSha !== undefined && rec.commitSha === head) || (await headHasProposal(gh, rec, head));
   if (landed) {
     const next: ProposalRecord = { ...rec, status: "committed" };
-    if (rec.commitSha) next.commitUrl = `https://github.com/${gh.repo}/commit/${rec.commitSha}`;
+    // Rook R2: keep the recorded SHA (and link to it) only when it IS head. If the content match proved the change
+    // landed some other way, that SHA may never have reached the branch, so drop both rather than mislead the audit.
+    if (rec.commitSha !== undefined && rec.commitSha === head) {
+      next.commitUrl = `https://github.com/${gh.repo}/commit/${rec.commitSha}`;
+    } else {
+      delete next.commitSha;
+      delete next.commitUrl;
+    }
     return (await casProposal(rec.id, etag, next)) ? { kind: "committed", record: next } : { kind: "lost" };
   }
   const next: ProposalRecord = { ...rec, status: "pending" };
@@ -192,6 +199,11 @@ export default async (req: Request, context: Context): Promise<Response> => {
     // 409/422 thrown before any write (Kai's own pre-checks): we set "committing", so put it back to pending.
     if (status === 409 || status === 422) {
       await save({ id, agent: rec.agentId, summary: rec.summary, status: "pending", files: [] }).catch(() => {}); // logs approve_reset_pending
+      if (status === 409) {
+        // Rook R6: a 409 is a status pre-check, not an allow-list denial (unreachable today: we hold the CAS).
+        logEvent({ fn: FN, requestId, status: 409, reason: "wrong_status", proposalId: id, userId });
+        return errorResponse(409, "wrong_status", { status: "pending", commitUrl: null });
+      }
       logEvent({ fn: FN, requestId, status: 422, reason: "allowlist_denied", proposalId: id, userId });
       return errorResponse(422, "not_allowed", { paths: rec.files.map((f) => f.path) });
     }

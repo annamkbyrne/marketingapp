@@ -127,6 +127,26 @@ describe("Rook T20: a non-production deploy can never commit to the production b
     }
   });
 
+  // Rook R1: with ALLOW_TEST_OVERRIDES wrongly set on a preview, only a loopback mock GitHub is exempt.
+  const flagged = (apiUrl: string, branch = "main") =>
+    getConfig(env({ ...gh, GITHUB_BRANCH: branch, CONTEXT: "deploy-preview", ALLOW_TEST_OVERRIDES: "1", GITHUB_API_URL: apiUrl }));
+  it.each(["https://API.GITHUB.COM", "https://api.github.com:443", "https://api.github.com.", "https://api.github.com/", "https://evil.example"])(
+    "R1: preview + main + flag + %s (reaches a real host) → blocked",
+    (apiUrl) => {
+      expect(githubCfg(flagged(apiUrl))).toBeNull();
+    },
+  );
+  it.each(["http://localhost:9999/github", "http://127.0.0.1:9996/github", "http://[::1]:9996/github"])(
+    "R1: preview + main + flag + loopback mock %s → allowed",
+    (apiUrl) => {
+      expect(githubCfg(flagged(apiUrl))).not.toBeNull();
+    },
+  );
+  it.each(["Main", "MAIN"])("R1: the branch compares case-insensitively (%s on a preview → blocked)", (branch) => {
+    expect(githubCfg(getConfig(env({ ...gh, GITHUB_BRANCH: branch, CONTEXT: "deploy-preview" })))).toBeNull();
+    expect(githubCfg(getConfig(env({ ...gh, GITHUB_BRANCH: branch, CONTEXT: "production" })))).not.toBeNull();
+  });
+
   it("context.deploy.context wins over env CONTEXT", () => {
     expect(githubCfg(getConfig(env({ ...gh, GITHUB_BRANCH: "main", CONTEXT: "production" }), { deploy: { context: "deploy-preview" } }))).toBeNull();
   });

@@ -142,10 +142,22 @@ export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
   const githubApiUrl = override("GITHUB_API_URL", env, allowed, PROD_GITHUB_API_URL);
   const effectiveBranch = branchOk ? branch : "main";
   const deployContext = (ctx?.deploy?.context || env.CONTEXT || "").trim() || null;
-  // Unknown context → don't block (production must keep working). A local mock GitHub (honoured test override,
-  // never in production) can't reach the real repo, so it is not a production-branch write.
+  // Unknown context → don't block (production must keep working). Only a loopback mock GitHub (honoured test
+  // override, never in production) is exempt: it can't reach the real repo. Rook R1: decide by the parsed hostname,
+  // never by string equality with PROD_GITHUB_API_URL (https://API.GITHUB.COM, :443 and a trailing-dot host all reach
+  // the real GitHub), and compare the branch case-insensitively.
+  const mockGithub = (() => {
+    try {
+      return LOCAL_HOSTS.has(new URL(githubApiUrl).hostname);
+    } catch {
+      return false;
+    }
+  })();
   const previewTargetsProduction =
-    deployContext !== null && deployContext !== "production" && effectiveBranch === PRODUCTION_BRANCH && githubApiUrl === PROD_GITHUB_API_URL;
+    deployContext !== null &&
+    deployContext !== "production" &&
+    effectiveBranch.toLowerCase() === PRODUCTION_BRANCH &&
+    !mockGithub;
 
   return {
     overridesAllowed: allowed,
