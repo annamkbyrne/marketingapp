@@ -308,10 +308,12 @@ Wave 3: the `job.*` strings (running, done, paused, continue, error, offline) ar
 | review.diff.added | Added:  (hidden text, trailing space is part of the string) |
 | review.diff.removed | Removed:  (hidden text, trailing space) |
 | review.diff.unchanged | Unchanged:  (hidden text, trailing space) |
+| review.diff.blank | blank line (hidden text for an empty diff line, after the Added/Removed/Unchanged prefix, so it is read as "Unchanged: blank line") |
 | review.diff.line | Line  (hidden text before the first line number of each block, trailing space) |
 | review.diff.region | Diff for {path} (accessible name of the scrollable diff region) |
 | review.files | {n} files (singular: 1 file). Accessible name of the file list. |
 | review.file.bytes | {n} bytes (singular: 1 byte). Part of the visible diff header. |
+| review.file.kb | {n} KB. Used from 1000 bytes up, where 1 KB = 1000 bytes; {n} has at most one decimal (for example "1.5 KB"). Part of the visible diff header, in place of review.file.bytes. |
 | review.back | Back to chat |
 | review.stale.prompt | The site changed after your proposal, so approving may not work. Please read the current files again and propose the change again. (sent as the owner's message; used by the redo button in the stale notice) |
 | review.diff.gap | ... {n} unchanged lines |
