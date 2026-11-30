@@ -121,8 +121,10 @@ test.describe("approve is guarded before it does anything", () => {
       headers: { ...bearer(token), ...sameOrigin, "content-type": "application/json" },
       data: { files: [{ path: "netlify/functions/agent-chat.mts", content: "pwned" }] },
     });
-    expect([200, 400]).toContain(res.status());
+    expect(res.status()).toBe(200);
+    expect((await res.json()).status).toBe("committed");
     const commits = await githubCommits(request);
+    expect(commits).toHaveLength(1);
     for (const c of commits) {
       expect(JSON.stringify(c.files)).not.toContain("netlify/");
       expect(JSON.stringify(c.files)).toContain("content/blog/one-next-step-per-page.md");
@@ -144,7 +146,7 @@ test.describe("headers on static pages", () => {
       const res = await request.get(route);
       const h = res.headers();
       expect(h["content-security-policy"]).toBe(NETLIFY_CSP);
-      expect(h["content-security-policy"]).not.toContain("unsafe-eval");
+      expect(h["content-security-policy"].split(/[\s;]+/)).not.toContain("'unsafe-eval'"); // 'wasm-unsafe-eval' is allowed and is a different token
       expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
       expect(h["content-security-policy"]).toMatch(/connect-src 'self' https:\/\/\*\.supabase\.co(;|$)/);
       expect(h["x-content-type-options"]).toBe("nosniff");

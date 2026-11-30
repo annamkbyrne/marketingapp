@@ -1,5 +1,6 @@
 // Helpers shared by pages: load all collections as one list, labels, URLs.
 import { getCollection } from "astro:content";
+import { slugMatchesFileName } from "./content-schema";
 
 export type ItemType = "blog" | "article" | "training" | "resource";
 export const TYPE_LABEL: Record<ItemType, string> = { blog: "Blog", article: "Article", training: "Training", resource: "Resource" };
@@ -16,6 +17,13 @@ export async function getAllItems(): Promise<Item[]> {
     return entries.map((entry: any) => ({ id: entry.data.slug as string, type, data: entry.data, entry }));
   }));
   const items = lists.flat();
+  // Slug rule: slug must equal the file name. Not entry.id: the glob loader takes the id from the
+  // `slug` front matter field, so it would always match. Use the real file path.
+  for (const i of items) {
+    const file: string = i.entry.filePath ?? `${i.entry.id}.md`;
+    const problem = slugMatchesFileName(i.data.slug, file);
+    if (problem) throw new Error(`${file}: ${problem}`);
+  }
   const seen = new Set<string>();
   for (const i of items) {
     if (seen.has(i.id)) throw new Error(`Duplicate slug "${i.id}": every item lives at /library/<slug>/, so slugs must be unique.`);
