@@ -126,12 +126,12 @@ test.describe("library search under the real CSP", () => {
     const total = await cards.count();
     expect(total).toBe(contentSlugs().length);
 
-    await search.fill("worksheet");
-    await expect(page.locator("#live-status")).toHaveText(/^\d+ results?$/);
+    await search.fill("hours");
+    // Wait on the outcome (an unrelated card hides), not on the status text, which already says "7 results" before the search runs.
+    await expect(page.locator('#library-list .card[data-slug="first-offer-worksheet"]')).toBeHidden();
+    await expect(page.locator('#library-list .card[data-slug="sell-the-result-not-the-hours"]')).toBeVisible();
     await expect(page.locator("#library-hint")).toBeEmpty();
-    const visible = await cards.evaluateAll((els) => els.filter((e) => !(e as HTMLElement).hidden).length);
-    expect(visible).toBeGreaterThan(0);
-    expect(visible).toBeLessThan(total);
+    await expect(page.locator("#live-status")).toHaveText(/^[1-6] results?$/);
 
     await search.fill("zzzqqxxnotaword");
     await expect(page.locator("#library-empty")).toBeVisible();
