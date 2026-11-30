@@ -10,7 +10,16 @@ Do them once before go-live, and again after any change to sign-in, headers or t
 2. Open the Deploy Preview for your pull request. Note its address: `https://deploy-preview-<number>--<site>.netlify.app`.
 3. Open **Logs and metrics**, then **Functions**, in a second browser tab. You will read function logs there.
 4. Do **not** add the Deploy Preview address to the Supabase redirect URLs. The live project lists only your production `/agents/` address (see [Supabase setup](supabase-setup.md), Part 8). Google sign-in is not checked on the preview; see "After go-live" below.
-5. Use a test commit target you can throw away. Check 4 makes a real commit on the preview's branch.
+5. **Set up a throwaway branch first. Do not skip this.** Checks V3 and V4 make a real commit. The site setting `GITHUB_BRANCH` is `main`, and it applies to every deploy, including Deploy Previews. Without this step, the test commit lands on `main` and redeploys your live site. Settings in `netlify.toml` do not reach the console functions, so this must be done in Netlify:
+   1. On GitHub, create a branch named `console-preview` from `main` (the **Branch** menu on the repo's Code page, type the name, then **Create branch**). Do not delete it afterwards. Re-use it for every run.
+   2. In Netlify, open **Project configuration**, then **Environment variables**, and select `GITHUB_BRANCH`.
+   3. Select **Options**, then **Edit**. Choose **Different value for each deploy context**.
+   4. Set **Production** to `main`.
+   5. Set **Deploy Previews** to `console-preview`. Set **Branch deploys** to `console-preview` too. Leave **Local development (Netlify CLI)** as it is.
+   6. Keep **Scopes** on **Functions** only. Select **Save**.
+   7. Trigger a fresh Deploy Preview (push a new commit to the pull request, or use **Deploys**, then **Trigger deploy**). Variable changes only apply to deploys built after the change.
+   8. Confirm before you continue. Open the new preview, sign in, and ask an agent to list a file. In the function logs, the branch it reads must be `console-preview`. If you cannot confirm, or you see `main`, do **not** run V3 or V4. Tell the agent team.
+   9. After V3 and V4, the test commits sit on `console-preview`, not on the live site. Never merge `console-preview` into `main`.
 
 ## V1: password sign-in works
 
@@ -31,6 +40,8 @@ On a Deploy Preview, check **password** sign-in only. Password sign-in needs no 
 
 ## V3: approve is not refused for its origin
 
+Only run this after step 5 of "Before you start" is done and confirmed. The commit goes to `console-preview`.
+
 1. In the console on the preview, ask an agent for a small change, such as a typo fix in a library file.
 2. Click **Approve** on the proposal.
 3. Expected: the approve request is accepted.
@@ -41,7 +52,7 @@ On a Deploy Preview, check **password** sign-in only. Password sign-in needs no 
 1. Take the proposal from V3, or make a new one.
 2. Click **Approve**. Wait for it to finish.
 3. Click **Approve** on the same proposal again (reopen the page if the button is gone).
-4. Expected: GitHub shows **one** commit for it, and the second attempt is refused with status **409**.
+4. Expected: GitHub shows **one** commit for it on the `console-preview` branch (and none on `main`), and the second attempt is refused with status **409**.
 5. In the function logs for `proposal-approve`, expected: one success and one 409.
 
 ## Also check

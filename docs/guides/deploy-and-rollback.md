@@ -63,7 +63,7 @@ For each variable:
 | `ANTHROPIC_API_KEY` | Yes | The key from Part 5 |
 | `GITHUB_TOKEN` | Yes | The token from Part 4 |
 | `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
-| `GITHUB_BRANCH` | No | `main` |
+| `GITHUB_BRANCH` | No | `main` for Production. Optional, only for the Deploy Preview checks: choose **Different value for each deploy context** and set Deploy Previews and Branch deploys to `console-preview`. See [Deploy Preview checks](deploy-preview-checks.md). |
 | `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. Always this, even if you use a Supabase custom domain. See [Supabase setup](supabase-setup.md), Part 2 and [Optional: custom domain](supabase-setup.md#optional-custom-domain-for-supabase). |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase anon (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. The most Claude tokens the console may use in one UTC day. Leave it out to use `2000000`. |

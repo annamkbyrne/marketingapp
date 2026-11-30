@@ -1,6 +1,9 @@
 # The Solo Journal: static Astro site + Netlify Functions. No edge functions (the library is public in v1).
 # This file is public. NO secrets here. The only [build.environment] entry is NODE_VERSION (not a secret).
 # Variables in this file do not reach functions: set env vars in the Netlify UI with Functions scope.
+# Do NOT try to give Deploy Previews their own GITHUB_BRANCH with [context.deploy-preview.environment] here:
+# it would not reach functions. Set GITHUB_BRANCH per deploy context in the Netlify UI (Production = main,
+# Deploy Previews and Branch deploys = console-preview). See docs/guides/deploy-preview-checks.md (T20).
 # Owner: netlify-engineer. CSP and header changes need security-expert sign-off.
 
 [build]
