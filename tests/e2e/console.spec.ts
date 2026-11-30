@@ -235,6 +235,45 @@ test.describe("owner", () => {
     expect(await githubCommits(request)).toHaveLength(1);
   });
 
+  // Iris S3: while Approve is in flight, Escape must not close the sheet. The request is held open until we release it.
+  test("Escape does not close the confirm dialog while Approve is in flight (Iris S3)", async ({ page, request }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await proposeInChat(page);
+    await page.getByRole("button", { name: "Review changes" }).click();
+    await page.getByRole("button", { name: "Approve..." }).click();
+    const dialog = page.getByRole("dialog", { name: "Approve and publish?" });
+    await expect(dialog).toBeVisible();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    let reached!: () => void;
+    const arrived = new Promise<void>((r) => { reached = r; });
+    await page.route(/\/api\/proposals\/p_[^/]+\/approve$/, async (route) => { reached(); await gate; await route.continue(); });
+    await dialog.getByRole("button", { name: /^Approve and commit/ }).click();
+    await arrived; // the request is now held: Approve is in flight
+    await expect(dialog.getByRole("button", { name: "Committing..." })).toHaveAttribute("aria-busy", "true");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    release();
+    await expect(page.getByRole("heading", { level: 1, name: "Committed 1 file" })).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(await githubCommits(request)).toHaveLength(1);
+  });
+
+  // Iris S1: role="group" belongs on a div inside the li, never on the li (an li with a role breaks the list).
+  test("an inline chat error puts role=group on a div inside the li, not on the li (Iris S1)", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await page.route("**/api/agent-chat", (route) => route.fulfill({ status: 500, json: { error: { code: "server_error", message: "boom" } } }));
+    await sendChat(page, "hello");
+    const err = page.locator("li.console-inline-error");
+    await expect(err).toHaveCount(1);
+    await expect(err.locator("> div[role='group']")).toHaveCount(1);
+    await expect(err.locator("> div[role='group']")).toHaveAccessibleName("Error");
+    await expect(err).not.toHaveAttribute("role", /.*/);
+    await expect(page.locator("li[role='group']")).toHaveCount(0);
+  });
+
   test("Reject (Send back) on a second proposal changes nothing on GitHub", async ({ page, request }) => {
     await signInAsOwner(page);
     await openChatWith(page, "qa-engineer");
@@ -293,6 +332,21 @@ test.describe("session expiry", () => {
     const dialog = page.getByRole("dialog", { name: "Please sign in again" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
+  });
+
+  // Iris S5: Escape must not dismiss the session dialog into a dead console.
+  test("Escape does not close the session-expired dialog; Sign in is the only way on (Iris S5)", async ({ page }) => {
+    await signInAsOwner(page);
+    await openChatWith(page, "qa-engineer");
+    await page.route("**/api/agent-chat", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthorized", message: "Sign in required." } } }));
+    await sendChat(page, "hello");
+    const dialog = page.getByRole("dialog", { name: "Please sign in again" });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Sign in" }).click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByRole("heading", { level: 1, name: "Sign in to Agents" })).toBeVisible();
   });
 
