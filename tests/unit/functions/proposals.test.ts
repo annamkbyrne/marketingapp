@@ -1,7 +1,7 @@
 // GET /api/proposals/:id, POST .../approve, POST .../reject against fake GitHub and the in-memory Blobs shim.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import getHandler from "../../../netlify/functions/proposal-get.mts";
-import approveHandler from "../../../netlify/functions/proposal-approve.mts";
+import approveHandler, { approveClock } from "../../../netlify/functions/proposal-approve.mts";
 import rejectHandler from "../../../netlify/functions/proposal-reject.mts";
 import type { ProposalRecord } from "../../../netlify/functions/_lib/schemas";
 import { assertSecureHeaders, captureLogs, ctx, gitBlobSha, installFakes, req, resetBlobs, setTestEnv, TEST_EMAIL, TOKENS, type Fakes } from "./harness";
@@ -181,5 +181,95 @@ describe("POST /api/proposals/:id/reject", () => {
     expect(again.status).toBe(409);
     expect((await again.json()).status).toBe("rejected");
     expect((await approve()).status).toBe(409); // can't approve a rejected one
+  });
+});
+
+describe("approve: fix round", () => {
+  const NEW_TEXT = "---\ntitle: Old\n---\nline 1\nline 2 changed\n";
+  const committingSince = (msAgo: number, over: Partial<ProposalRecord> = {}) =>
+    seed({ status: "committing", decidedAt: new Date(Date.now() - msAgo).toISOString(), decidedBy: "owner-1", ...over });
+  afterEach(() => { approveClock.now = () => Date.now(); });
+
+  it("Rook S1: a stored proposal for docs/guides/x.md is refused at approve before any GitHub call", async () => {
+    seed({ files: [{ path: "docs/guides/x.md", action: "create", content: "# Guide\n", baseSha: null }] });
+    const res = await approve();
+    expect(res.status).toBe(422);
+    expect(fakes.calls.github).toHaveLength(0);
+    expect(stored().status).toBe("pending");
+  });
+
+  it("Rook S3: a fresh 'committing' (< 2 min) → 409, no GitHub call", async () => {
+    committingSince(30_000);
+    const res = await approve();
+    expect(res.status).toBe(409);
+    expect((await res.json()).status).toBe("committing");
+    expect(fakes.calls.github).toHaveLength(0);
+  });
+
+  it("Rook S3: a stale 'committing' whose content is already on main → committed, no new commit", async () => {
+    committingSince(3 * 60_000);
+    fakes.files[OLD] = NEW_TEXT; // the earlier, interrupted approve landed
+    fakes.files["content/blog/new.md"] = "# New\n";
+    const res = await approve();
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe("committed");
+    expect(fakes.refUpdates()).toHaveLength(0);
+    expect(stored().status).toBe("committed");
+    expect(logs.join("\n")).toContain("recovered_committed");
+  });
+
+  it("Rook S3: a stale 'committing' whose recorded commitSha is head → committed with its URL", async () => {
+    const sha = "a".repeat(40);
+    fakes.setHead(sha);
+    committingSince(3 * 60_000, { commitSha: sha });
+    const out = await (await approve()).json();
+    expect(out).toMatchObject({ status: "committed", commitSha: sha, commitUrl: `https://github.com/owner/repo/commit/${sha}` });
+    expect(fakes.refUpdates()).toHaveLength(0);
+  });
+
+  it("Rook S3: a stale 'committing' that never landed → reset to pending (logged) and this approve commits once", async () => {
+    committingSince(3 * 60_000);
+    const res = await approve();
+    expect(res.status).toBe(200);
+    expect((await res.json()).status).toBe("committed");
+    expect(fakes.refUpdates()).toHaveLength(1);
+    expect(logs.join("\n")).toContain("approve_reset_pending");
+  });
+
+  it("Rook logging: a transient failure logs approve_reset_pending", async () => {
+    seed();
+    fakes.gh.failGetsWith = 503;
+    expect((await approve()).status).toBe(502);
+    expect(logs.join("\n")).toContain('"reason":"approve_reset_pending"');
+  });
+
+  it("Arlo M1: the ref moved but saving 'committed' to Blobs failed → still 200 committed, no reset, logged", async () => {
+    seed();
+    const map = globalThis.__SOLO_BLOBS__!;
+    const realSet = map.set.bind(map);
+    map.set = ((k: string, v: { data: string; metadata: Record<string, unknown>; etag: string }) => {
+      if (k === `proposals/${ID}` && v.data.includes('"status":"committed"')) throw new Error("blobs down");
+      return realSet(k, v);
+    }) as typeof map.set;
+    const res = await approve();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "committed", commitSha: fakes.head() });
+    expect(fakes.refUpdates()).toHaveLength(1);
+    expect(stored().status).toBe("committing"); // not reset to pending: S3 recovery will mark it committed
+    expect(logs.join("\n")).toContain("save_after_commit_failed");
+    // ...and it does, on the next approve after 2 minutes, without a second commit
+    map.set = realSet as typeof map.set;
+    approveClock.now = () => Date.now() + 3 * 60_000;
+    expect((await (await approve()).json()).status).toBe("committed");
+    expect(fakes.refUpdates()).toHaveLength(1);
+    expect(stored().status).toBe("committed");
+  });
+
+  it("Kai: the tree POST refused (422) → conflict with reason not-applicable, stored and returned by GET", async () => {
+    seed();
+    fakes.gh.failTreesWith = 422;
+    expect(await (await approve()).json()).toEqual({ status: "conflict", files: [], reason: "not-applicable" });
+    expect(stored()).toMatchObject({ status: "conflict", conflictReason: "not-applicable" });
+    expect((await (await get()).json()).conflictReason).toBe("not-applicable");
   });
 });

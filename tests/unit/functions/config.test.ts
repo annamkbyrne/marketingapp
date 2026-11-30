@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { getConfig, validateOverrideUrl, ConfigError, PROD_ANTHROPIC_URL, PROD_GITHUB_API_URL } from "../../../netlify/functions/_lib/config";
+import { getConfig, githubCfg, validateOverrideUrl, ConfigError, PROD_ANTHROPIC_URL, PROD_GITHUB_API_URL } from "../../../netlify/functions/_lib/config";
 import { makeClient } from "../../../netlify/functions/_lib/claude";
 import handler from "../../../netlify/functions/config.mts";
-import { assertSecureHeaders, captureLogs, ctx, req, setTestEnv, SUPA } from "./harness";
+import approveHandler from "../../../netlify/functions/proposal-approve.mts";
+import { assertSecureHeaders, captureLogs, ctx, installFakes, req, resetBlobs, setTestEnv, SUPA } from "./harness";
 
 const env = (o: Record<string, string>) => ({ SUPABASE_URL: SUPA, SUPABASE_ANON_KEY: "anon", ...o });
 
@@ -101,5 +102,44 @@ describe("GET /api/config", () => {
       expect(res.status).toBe(405);
       expect(res.headers.get("allow")).toBe("GET");
     }
+  });
+});
+
+describe("Rook T20: a non-production deploy can never commit to the production branch", () => {
+  let logs: string[];
+  beforeEach(() => { logs = captureLogs(); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+  const gh = { GITHUB_TOKEN: "github_pat_T20_SECRET", GITHUB_REPO: "owner/repo" };
+  const cases: [string, string | undefined, string, boolean][] = [
+    ["production + main", "production", "main", true],
+    ["deploy-preview + main", "deploy-preview", "main", false],
+    ["branch-deploy + main", "branch-deploy", "main", false],
+    ["deploy-preview + console-preview", "deploy-preview", "console-preview", true],
+    ["unknown context + main (production must keep working)", undefined, "main", true],
+  ];
+  it.each(cases)("%s", (_n, context, branch, allowed) => {
+    const cfg = getConfig(env({ ...gh, GITHUB_BRANCH: branch, ...(context ? { CONTEXT: context } : {}) }));
+    expect(githubCfg(cfg, "proposal-approve") !== null).toBe(allowed);
+    if (!allowed) {
+      const line = logs.find((l) => l.includes("preview_targets_production_branch"))!;
+      expect(JSON.parse(line)).toMatchObject({ fn: "proposal-approve", context, branch });
+      expect(line).not.toContain("github_pat_T20_SECRET");
+    }
+  });
+
+  it("context.deploy.context wins over env CONTEXT", () => {
+    expect(githubCfg(getConfig(env({ ...gh, GITHUB_BRANCH: "main", CONTEXT: "production" }), { deploy: { context: "deploy-preview" } }))).toBeNull();
+  });
+
+  it("deploy-preview + main: approve answers 503 before any GitHub call", async () => {
+    resetBlobs();
+    const fakes = installFakes();
+    setTestEnv({ GITHUB_BRANCH: "main" });
+    const id = "p_AAAAAAAAAAAAAAAAAAAAAA";
+    const res = await approveHandler(req(`/api/proposals/${id}/approve`, { method: "POST" }), ctx({ id }));
+    assertSecureHeaders(res);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error.code).toBe("not_configured");
+    expect(fakes.calls.github).toHaveLength(0);
   });
 });

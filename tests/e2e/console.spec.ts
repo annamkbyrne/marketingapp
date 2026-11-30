@@ -117,7 +117,7 @@ test.describe("owner", () => {
     await expect(card.getByRole("button", { name: /approve/i })).toHaveCount(0); // no Approve on the card
   });
 
-  test("the diff shows added lines with a + marker and hidden text, plus per-file counts", async ({ page }) => {
+  test("the diff shows the added and removed line with markers and hidden text, plus per-file counts", async ({ page }) => {
     await signInAsOwner(page);
     await openChatWith(page, "qa-engineer");
     await proposeInChat(page);
@@ -125,14 +125,18 @@ test.describe("owner", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Review 1 change" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: PROPOSED_FILE })).toBeVisible();
     await expect(page.getByRole("list", { name: "1 file" })).toContainText(PROPOSED_FILE);
-    await expect(page.getByRole("list", { name: "1 file" })).toContainText("2 added, 0 removed");
+    // The mock proposal replaces one body line (scripts/mock-services.mjs, Nico's fix round).
+    await expect(page.getByRole("list", { name: "1 file" })).toContainText("1 added, 1 removed");
     const added = page.locator(".diff__row--add");
-    await expect(added).toHaveCount(2);
-    await expect(added.first().locator(".diff__sign")).toHaveText("+");
-    await expect(added.first().locator(".sr-only")).toHaveText("Added:");
-    await expect(added.last()).toContainText("Proposed by the mock agent");
-    // Unchanged context lines carry no "Added" or "Removed" word.
-    await expect(page.locator(".diff__row--ctx").first()).not.toContainText(/Added|Removed/);
+    await expect(added).toHaveCount(1);
+    await expect(added.locator(".diff__sign")).toHaveText("+");
+    await expect(added.locator(".sr-only")).toHaveText("Added:");
+    await expect(added).toContainText("Name the day you want it done.");
+    await expect(page.locator(".diff__row--del")).toHaveCount(1);
+    // Unchanged context lines carry no "Added" or "Removed" word, only the hidden "Unchanged:" (Iris S9).
+    const ctxRow = page.locator(".diff__row--ctx").first();
+    await expect(ctxRow).not.toContainText(/Added|Removed/);
+    await expect(ctxRow.locator(".diff__code .sr-only")).toHaveText("Unchanged:");
   });
 
   test("a changed line shows both the + and the − marker with Added and Removed text (diff served with a replaced line)", async ({ page }) => {
@@ -225,7 +229,8 @@ test.describe("owner", () => {
     await page.getByRole("button", { name: "Back to chat" }).click();
     await expect(page.locator("article.console-proposal").last()).toContainText("Published");
     await page.getByRole("button", { name: "Review changes" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "already published" })).toBeVisible();
+    // The banner is not role="alert" any more (Iris S6: announced once via the live region), so check it directly.
+    await expect(page.locator("#review-banner")).toContainText("already published");
     await expect(page.getByRole("button", { name: "Approve..." })).toHaveCount(0);
     expect(await githubCommits(request)).toHaveLength(1);
   });

@@ -73,7 +73,10 @@ export function installFakes(opts: { files?: Record<string, string> } = {}) {
   let head = "c".repeat(40);
   let commitN = 0;
   const parents = new Map<string, string>();
-  const gh = { moveMainBeforePatch: false, failGetsWith: 0 as number };
+  // Like GitHub: a tree's entries become the files once its commit is fast-forwarded onto main.
+  let lastTree: { path: string; content?: string; sha?: null }[] = [];
+  const commitTrees = new Map<string, typeof lastTree>();
+  const gh = { moveMainBeforePatch: false, failGetsWith: 0 as number, failTreesWith: 0 as number };
 
   const jsonRes = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 
@@ -104,7 +107,7 @@ export function installFakes(opts: { files?: Record<string, string> } = {}) {
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       calls.github.push({ method, path: path + url.search, body });
       if (gh.failGetsWith && method === "GET") return jsonRes({ message: "boom" }, gh.failGetsWith);
-      if (method === "GET" && path === "/git/ref/heads/main") return jsonRes({ object: { sha: head } });
+      if (method === "GET" && /^\/git\/ref\/heads\/[A-Za-z0-9._-]+$/.test(path)) return jsonRes({ object: { sha: head } });
       if (method === "GET" && path.startsWith("/git/commits/")) return jsonRes({ sha: head, tree: { sha: "t".repeat(40) } });
       if (method === "GET" && path.startsWith("/git/trees/"))
         return jsonRes({ tree: Object.keys(files).map((p) => ({ path: p, type: "blob" })) });
@@ -113,17 +116,23 @@ export function installFakes(opts: { files?: Record<string, string> } = {}) {
         if (!(p in files)) return jsonRes({ message: "Not Found" }, 404);
         return jsonRes({ type: "file", sha: gitBlobSha(files[p]), size: Buffer.byteLength(files[p]), encoding: "base64", content: Buffer.from(files[p]).toString("base64") });
       }
-      if (method === "POST" && path === "/git/trees") return jsonRes({ sha: "e".repeat(40) }, 201);
+      if (method === "POST" && path === "/git/trees") lastTree = body.tree ?? [];
+      if (method === "POST" && path === "/git/trees") return gh.failTreesWith ? jsonRes({ message: "refused" }, gh.failTreesWith) : jsonRes({ sha: "e".repeat(40) }, 201);
       if (method === "POST" && path === "/git/commits") {
         const sha = `${++commitN}`.padStart(40, "d");
         parents.set(sha, body.parents?.[0]);
+        commitTrees.set(sha, lastTree);
         return jsonRes({ sha }, 201);
       }
-      if (method === "PATCH" && path === "/git/refs/heads/main") {
+      if (method === "PATCH" && /^\/git\/refs\/heads\/[A-Za-z0-9._-]+$/.test(path)) {
         // Fast-forward only: the new commit's parent must be the current head (as GitHub with force:false).
         if (gh.moveMainBeforePatch || body.force !== false || parents.get(body.sha) !== head)
           return jsonRes({ message: "Update is not a fast forward" }, 422);
         head = body.sha;
+        for (const e of commitTrees.get(head) ?? []) {
+          if (e.sha === null) delete files[e.path];
+          else if (typeof e.content === "string") files[e.path] = e.content;
+        }
         return jsonRes({ object: { sha: head } });
       }
       return jsonRes({ message: "unexpected" }, 500);
@@ -150,7 +159,8 @@ export function setTestEnv(over: Record<string, string | undefined> = {}) {
     ANTHROPIC_API_KEY: TEST_API_KEY,
     GITHUB_TOKEN: TEST_GH_TOKEN,
     GITHUB_REPO: "owner/repo",
-    GITHUB_BRANCH: "main",
+    // Rook T20: previews write console-preview; deploy-preview + main is refused by githubCfg().
+    GITHUB_BRANCH: "console-preview",
     CONTEXT: "deploy-preview",
     ALLOW_TEST_OVERRIDES: undefined,
     ANTHROPIC_BASE_URL: undefined,
@@ -212,4 +222,24 @@ export function assertSecureHeaders(res: Response) {
   if (h.get("x-content-type-options") !== "nosniff") throw new Error("nosniff missing");
   if (!(h.get("content-security-policy") ?? "").includes("frame-ancestors 'none'")) throw new Error("frame-ancestors missing");
   for (const [k] of h) if (k.startsWith("access-control-")) throw new Error(`CORS header ${k} present`);
+}
+
+// ---------------------------------------------------------------- content fixtures
+
+/** A Markdown file whose front matter passes the site's content schema for `folder` (Arlo H1). */
+export function validMd(folder: "blog" | "articles" | "trainings" | "resources", slug: string, body = "Body text.\n", extra = ""): string {
+  const shared = [
+    `title: A useful title for ${slug}`, `slug: ${slug}`,
+    "summary: A summary of at least twenty characters for the card.", "outcome: You can do one specific thing.",
+    "topics: [pricing]", "level: start", "minutes: 4", "access: public", "published: 2026-12-01",
+    'next_step: { label: "Read the next one", href: /library/ }',
+    "takeaways:", "  - First takeaway.", "  - Second takeaway.", "  - Third takeaway.",
+  ];
+  const typed: Record<string, string[]> = {
+    blog: ["type: blog", "author: The Solo Journal"],
+    articles: ["type: article"],
+    trainings: ["type: training", "series: first-offer", "lesson: 1", "action_steps:", "  - Do the first thing."],
+    resources: ["type: resource", `file: /files/${slug}.pdf`, "file_type: pdf", "file_size_kb: 120"],
+  };
+  return `---\n${[...typed[folder], ...shared].join("\n")}${extra ? `\n${extra}` : ""}\n---\n${body}`;
 }

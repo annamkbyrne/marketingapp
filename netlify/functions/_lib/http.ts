@@ -55,7 +55,7 @@ export function errorResponse(status: number, code: ErrorCode, extraBody: Record
 
 const LOG_KEYS = new Set([
   "fn", "requestId", "status", "reason", "userId", "agentId", "proposalId", "usage", "commitSha",
-  "ms", "upstreamStatus", "upstreamRequestId", "variable", "path", "turns", "result", "fileCount",
+  "ms", "upstreamStatus", "upstreamRequestId", "variable", "path", "turns", "result", "fileCount", "context", "branch",
 ]);
 
 /**

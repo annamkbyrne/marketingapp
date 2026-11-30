@@ -180,7 +180,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
   if (!owner.ok) return owner.response;
   const userId = owner.user.id;
 
-  const gh = githubCfg(cfg);
+  const gh = githubCfg(cfg, FN);
   const apiKey = cfg.anthropic.apiKey;
   if (!gh || !apiKey) {
     logEvent({ fn: FN, requestId, status: 503, reason: "config_invalid", userId });

@@ -12,6 +12,7 @@
 .console-notice--warn { background: var(--color-warn-bg); border-width: 2px; margin: 0; border-radius: 0; border-inline: 0; }
 .console-banner-block { padding: var(--space-4); border: 2px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-warn-bg); display: grid; gap: var(--space-3); }
 .console-error, .console-inline-error { display: grid; gap: var(--space-3); justify-items: start; padding: var(--space-4); border: 2px solid var(--color-danger); border-radius: var(--radius-md); background: var(--color-surface); }
+.console-tag--warn { background: var(--color-warn-bg); }
 .console-tag { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); font-size: var(--text-footnote); font-weight: var(--weight-semibold); }
 .console-h3 { font-size: var(--text-title3); line-height: var(--leading-tight); margin: 0; }
 .console-linkbtn { min-height: var(--target-min); padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; text-decoration: underline; cursor: pointer; justify-self: start; }
@@ -79,3 +80,8 @@ dialog.sheet { max-height: 90vh; overflow-y: auto; }
 /* result */
 .console-deploying { display: flex; gap: var(--space-2); align-items: center; }
 .console-links { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-2); }
+
+/* Iris S8: on short viewports (landscape phones, 200% zoom) sticky bars would cover most of the screen. */
+@media (max-height: 40rem) {
+  .console-actions, .console-sheet-actions { position: static; max-height: none; }
+}

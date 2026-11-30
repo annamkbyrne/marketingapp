@@ -5,20 +5,23 @@
 // Authorization is decided by the server on every call; this markup holds no data until /api/agents answers 200.
 import Base from "../../layouts/Base.astro";
 import "../../console/console.css";
+// Every visible string comes from copy.js (Wren's copy.md), the same module the client uses.
+import { t } from "../../console/copy.js";
 ---
-<Base title="Agents" description="Owner-only console for chatting with the site's agents and approving their changes." noindex>
+<Base title={t("console.title")} description="Owner-only console for chatting with the site's agents and approving their changes." noindex>
   <div class="container console" id="console" data-console>
     <p id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <p id="live-alert" class="sr-only" role="alert" aria-atomic="true"></p>
-    <p id="console-offline" class="console-banner" role="status" hidden>You're offline. Saved items still open.</p>
+    <!-- Not a live region: going offline is announced once by console.js (Iris S7). -->
+    <p id="console-offline" class="console-banner" hidden>{t("console.offline")}</p>
 
     <!-- Checking: shown until the first /api/agents answer (max 8 s) -->
     <section id="view-checking" class="console-view" aria-labelledby="checking-title">
-      <h1 id="checking-title" tabindex="-1">Agents</h1>
-      <p id="checking-text">Checking your sign-in...</p>
+      <h1 id="checking-title" tabindex="-1">{t("console.title")}</h1>
+      <p id="checking-text">{t("console.checking")}</p>
       <div class="console-error" id="checking-error" hidden>
-        <p>Couldn't reach the server. Check your connection and try again.</p>
-        <button type="button" class="btn btn--secondary" id="checking-retry">Try again</button>
+        <p>{t("console.checking.error")}</p>
+        <button type="button" class="btn btn--secondary" id="checking-retry">{t("common.tryAgain")}</button>
       </div>
       <ul class="console-skeletons" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>
     </section>
@@ -26,39 +29,39 @@ import "../../console/console.css";
     <!-- 2.1 Sign in -->
     <section id="view-signin" class="console-view" aria-labelledby="signin-title" hidden>
       <div class="panel stack console-signin">
-        <h1 id="signin-title" tabindex="-1">Sign in to Agents</h1>
-        <p class="muted">This area is for the site owner.</p>
+        <h1 id="signin-title" tabindex="-1">{t("signin.title")}</h1>
+        <p class="muted">{t("signin.intro")}</p>
         <p id="signin-notice" class="console-notice" hidden></p>
         <form id="signin-form" class="stack" novalidate>
           <div class="field">
-            <label class="label" for="signin-email">Email</label>
+            <label class="label" for="signin-email">{t("signin.email")}</label>
             <input class="input" id="signin-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" aria-describedby="signin-email-error signin-error" />
             <p class="field__error" id="signin-email-error" hidden></p>
           </div>
           <div class="field">
-            <label class="label" for="signin-password">Password</label>
+            <label class="label" for="signin-password">{t("signin.password")}</label>
             <input class="input" id="signin-password" name="password" type="password" autocomplete="current-password" aria-describedby="signin-password-error signin-error" />
             <p class="field__error" id="signin-password-error" hidden></p>
-            <label class="console-check"><input type="checkbox" id="signin-show" /> Show password</label>
+            <label class="console-check"><input type="checkbox" id="signin-show" /> {t("signin.showPassword")}</label>
           </div>
           <p class="field__error" id="signin-error" hidden></p>
-          <button type="submit" class="btn btn--primary btn--block" id="signin-submit">Sign in</button>
+          <button type="submit" class="btn btn--primary btn--block" id="signin-submit">{t("signin.submit")}</button>
         </form>
-        <p class="divider">or</p>
-        <button type="button" class="btn btn--secondary btn--block" id="signin-google">Continue with Google</button>
-        <p class="field__hint" id="signin-offline" hidden>You're offline. Signing in needs a connection.</p>
-        <p class="field__hint">No account? Accounts are made by the site owner in Supabase. <a href="/guide/">The Guide shows how.</a></p>
+        <p class="divider">{t("signin.or")}</p>
+        <button type="button" class="btn btn--secondary btn--block" id="signin-google">{t("signin.google")}</button>
+        <p class="field__hint" id="signin-offline" hidden>{t("signin.offline")}</p>
+        <p class="field__hint">{t("signin.noAccount")} <a href="/guide/">{t("signin.noAccount.link")}</a></p>
       </div>
     </section>
 
     <!-- 2.2 Signed in but not authorized -->
     <section id="view-notauth" class="console-view stack" aria-labelledby="notauth-title" hidden>
-      <h1 id="notauth-title" tabindex="-1">This account can't use Agents</h1>
+      <h1 id="notauth-title" tabindex="-1">{t("notauth.title")}</h1>
       <p id="notauth-body"></p>
-      <p class="field__hint" id="notauth-offline" hidden>You're offline. You'll be fully signed out when you reconnect.</p>
+      <p class="field__hint" id="notauth-offline" hidden>{t("notauth.offline")}</p>
       <div class="cluster">
-        <button type="button" class="btn btn--primary" id="notauth-signout">Sign out</button>
-        <a href="/">Back to Home</a>
+        <button type="button" class="btn btn--primary" id="notauth-signout">{t("signout.button")}</button>
+        <a href="/">{t("notauth.home")}</a>
       </div>
     </section>
 
@@ -66,42 +69,43 @@ import "../../console/console.css";
     <section id="view-agents" class="console-view" aria-labelledby="agents-title" hidden>
       <div class="console-head">
         <div>
-          <h1 id="agents-title" tabindex="-1">Agents</h1>
-          <p class="muted">Pick an agent to chat with.</p>
+          <h1 id="agents-title" tabindex="-1">{t("agents.title")}</h1>
+          <p class="muted">{t("agents.subtitle")}</p>
         </div>
         <div class="console-account">
-          <button type="button" class="btn btn--secondary" id="agents-signout">Sign out</button>
+          <button type="button" class="btn btn--secondary" id="agents-signout">{t("signout.button")}</button>
           <p class="field__hint" id="agents-email"></p>
         </div>
       </div>
       <div id="agents-state"></div>
-      <ul id="agents-list" class="console-agents" aria-label="Agents"></ul>
+      <ul id="agents-list" class="console-agents" aria-label={t("agents.list")}></ul>
     </section>
 
     <!-- 2.4 Chat -->
     <section id="view-chat" class="console-view console-chat" aria-labelledby="chat-title" hidden>
       <div class="console-topbar">
-        <button type="button" class="btn btn--secondary" id="chat-back">Agents</button>
+        <button type="button" class="btn btn--secondary" id="chat-back">{t("chat.back")}</button>
         <div>
           <h1 id="chat-title" tabindex="-1"></h1>
           <p class="muted" id="chat-model"></p>
         </div>
       </div>
       <div id="chat-thread-host"></div>
-      <button type="button" class="btn btn--secondary console-jump" id="chat-jump" hidden>Jump to latest</button>
-      <p class="field__hint" id="chat-offline" hidden>You're offline. Your draft is kept. Connect to send it.</p>
+      <button type="button" class="btn btn--secondary console-jump" id="chat-jump" hidden>{t("chat.jump")}</button>
+      <p class="field__hint" id="chat-offline" hidden>{t("chat.offline")}</p>
       <form class="chat-compose" id="chat-form" novalidate>
-        <label class="sr-only" for="chat-input" id="chat-input-label">Message</label>
+        <label class="sr-only" for="chat-input" id="chat-input-label">{t("chat.composer.default")}</label>
         <textarea class="textarea" id="chat-input" rows="2"></textarea>
-        <button type="submit" class="btn btn--primary" id="chat-send" disabled>Send</button>
-        <button type="button" class="btn btn--secondary" id="chat-stop" hidden>Stop</button>
+        <!-- Send is aria-disabled (not disabled) so focus stays on it while a reply streams (Iris S2). -->
+        <button type="submit" class="btn btn--primary" id="chat-send" aria-disabled="true">{t("chat.send")}</button>
+        <button type="button" class="btn btn--secondary" id="chat-stop" hidden>{t("chat.stop")}</button>
       </form>
     </section>
 
     <!-- 2.6 Review changes -->
     <section id="view-review" class="console-view" aria-labelledby="review-title" hidden>
       <div class="console-topbar">
-        <button type="button" class="btn btn--secondary" id="review-back">Back to chat</button>
+        <button type="button" class="btn btn--secondary" id="review-back">{t("review.back")}</button>
       </div>
       <div id="review-body"></div>
     </section>
@@ -109,26 +113,27 @@ import "../../console/console.css";
     <!-- 2.9 Committed and deploying -->
     <section id="view-result" class="console-view stack" aria-labelledby="result-title" hidden>
       <h1 id="result-title" tabindex="-1"></h1>
-      <p>Deploying now. The site updates in about a minute.</p>
-      <p class="console-deploying" id="result-status"><span class="spinner" aria-hidden="true"></span> <span id="result-status-text">Deploying</span></p>
+      <p>{t("result.body")}</p>
+      <p class="console-deploying" id="result-status"><span class="spinner" aria-hidden="true"></span> <span id="result-status-text">{t("result.deploying")}</span></p>
       <ul class="console-links">
-        <li><a id="result-commit" href="#" target="_blank" rel="noopener noreferrer">View commit on GitHub<span class="sr-only"> (opens in a new tab)</span></a></li>
-        <li><a href="/">Open the site</a></li>
+        <li><a id="result-commit" href="#" target="_blank" rel="noopener noreferrer">{t("proposal.viewCommit")}<span class="sr-only">{t("common.opensNewTab")}</span></a></li>
+        <li><a href="/">{t("result.openSite")}</a></li>
       </ul>
-      <button type="button" class="btn btn--primary" id="result-back">Back to chat</button>
+      <button type="button" class="btn btn--primary" id="result-back">{t("result.backToChat")}</button>
     </section>
 
     <!-- 2.8 Confirm sheet -->
     <dialog id="confirm-sheet" class="sheet" aria-labelledby="confirm-title">
       <div class="sheet__content">
         <span class="sheet__grabber" aria-hidden="true"></span>
-        <h2 class="sheet__title" id="confirm-title" tabindex="-1">Approve and publish?</h2>
+        <h2 class="sheet__title" id="confirm-title" tabindex="-1">{t("confirm.title")}</h2>
         <p class="sheet__body" id="confirm-body"></p>
+        <p class="console-notice console-notice--warn" id="confirm-warnings" hidden></p>
         <ul class="console-pathlist" id="confirm-paths"></ul>
         <p class="field__error" id="confirm-error" hidden></p>
-        <p class="field__hint" id="confirm-offline" hidden>You're offline. Approving and sending back need a connection.</p>
+        <p class="field__hint" id="confirm-offline" hidden>{t("confirm.offline")}</p>
         <div class="sheet__actions console-sheet-actions">
-          <button type="button" class="btn btn--secondary" id="confirm-cancel">Cancel</button>
+          <button type="button" class="btn btn--secondary" id="confirm-cancel">{t("confirm.cancel")}</button>
           <button type="button" class="btn btn--primary" id="confirm-approve"></button>
         </div>
       </div>
@@ -137,10 +142,10 @@ import "../../console/console.css";
     <!-- 2.12 Session expired -->
     <dialog id="session-sheet" class="sheet" aria-labelledby="session-title">
       <div class="sheet__content">
-        <h2 class="sheet__title" id="session-title" tabindex="-1">Please sign in again</h2>
-        <p class="sheet__body">Your session ended. Your proposal is saved.</p>
+        <h2 class="sheet__title" id="session-title" tabindex="-1">{t("session.expired.title")}</h2>
+        <p class="sheet__body" id="session-body">{t("session.expired.body")}</p>
         <div class="sheet__actions">
-          <button type="button" class="btn btn--primary" id="session-signin">Sign in</button>
+          <button type="button" class="btn btn--primary" id="session-signin">{t("session.expired.signin")}</button>
         </div>
       </div>
     </dialog>

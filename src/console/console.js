@@ -26,8 +26,25 @@ function h(tag, attrs = {}, ...children) {
 
 const liveStatus = $("live-status");
 const liveAlert = $("live-alert");
-function announce(text) { liveStatus.textContent = ""; setTimeout(() => { liveStatus.textContent = text; }, 50); }
-function alertText(text) { liveAlert.textContent = ""; setTimeout(() => { liveAlert.textContent = text; }, 50); }
+/** Set a live region, then clear it after ~5 s so old messages don't linger for screen-reader users (Iris N1). */
+function speak(region, text) {
+  clearTimeout(region._clear);
+  region.textContent = "";
+  setTimeout(() => {
+    region.textContent = text;
+    region._clear = setTimeout(() => { region.textContent = ""; }, 5000);
+  }, 50);
+}
+function announce(text) { speak(liveStatus, text); }
+function alertText(text) { speak(liveAlert, text); }
+
+// aria-disabled instead of disabled for buttons that may hold focus, so focus is never dropped (Iris S2-S4).
+function setAriaDisabled(el, off) {
+  if (!el) return;
+  if (off) el.setAttribute("aria-disabled", "true");
+  else el.removeAttribute("aria-disabled");
+}
+const isAriaDisabled = (el) => el?.getAttribute("aria-disabled") === "true";
 
 // ------------------------------------------------------------------ state
 
@@ -76,7 +93,9 @@ function closeSheets() {
 // ------------------------------------------------------------------ offline
 
 function setOffline(off) {
+  const was = !$("console-offline").hidden;
   $("console-offline").hidden = !off;
+  if (off && !was) announce(t("console.offline")); // Iris S7: one announcement, not a toggled live region
   $("signin-offline").hidden = !off;
   $("notauth-offline").hidden = !off;
   $("chat-offline").hidden = !off;
@@ -84,7 +103,10 @@ function setOffline(off) {
   for (const id of ["signin-submit", "signin-google"]) /** @type {HTMLButtonElement} */ ($(id)).disabled = off;
   updateComposer();
   updateReviewActions();
-  /** @type {HTMLButtonElement} */ ($("confirm-approve")).disabled = off;
+  const approveBtn = $("confirm-approve");
+  if (!approveBtn.hasAttribute("aria-busy")) setAriaDisabled(approveBtn, off);
+  // Wren: "Keep going" (and the other continue buttons) need a connection.
+  for (const b of document.querySelectorAll("[data-needs-online]")) setAriaDisabled(b, off);
 }
 window.addEventListener("offline", () => setOffline(true));
 window.addEventListener("online", () => {
@@ -139,7 +161,12 @@ async function boot() {
   $("checking-error").hidden = true;
   $("checking-text").hidden = false;
   setOffline(!navigator.onLine);
-  const timer = setTimeout(() => { $("checking-error").hidden = false; $("checking-text").hidden = true; }, 8000);
+  const showCheckingError = () => {
+    $("checking-error").hidden = false;
+    $("checking-text").hidden = true;
+    alertText(t("console.checking.error")); // Iris S7
+  };
+  const timer = setTimeout(showCheckingError, 8000);
   try {
     if (!state.supabase) {
       const res = await fetch("/api/config", { cache: "no-store" });
@@ -163,8 +190,7 @@ async function boot() {
     await loadAgents({ replace: true });
   } catch {
     clearTimeout(timer);
-    $("checking-error").hidden = false;
-    $("checking-text").hidden = true;
+    showCheckingError();
   }
 }
 
@@ -250,7 +276,7 @@ $("signin-google").addEventListener("click", async () => {
   const { error } = await state.supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${location.origin}/agents/` } });
   if (error) {
     btn.disabled = false;
-    btn.textContent = "Continue with Google";
+    btn.textContent = t("signin.google");
     fieldError("signin", t("signin.error.google"));
     alertText(t("signin.error.google"));
     btn.focus();
@@ -287,7 +313,7 @@ $("notauth-signout").addEventListener("click", signOut);
 function showNotAuthorized() {
   state.abort?.abort();
   state.agents = [];
-  $("notauth-body").textContent = t("notauth.body", { email: state.email || "this account" });
+  $("notauth-body").textContent = t("notauth.body", { email: state.email || t("notauth.someone") });
   showView("notauth", { replace: true });
   alertText(t("notauth.title"));
 }
@@ -295,11 +321,17 @@ function showNotAuthorized() {
 function sessionExpired() {
   if (state.view !== "signin") state.returnTo = { view: state.view, agentId: state.agent?.id, proposalId: state.review?.id };
   closeSheets();
+  // Wren: mention the saved proposal only when one is on screen (review view, or a proposal card in this chat).
+  const chat = state.agent ? state.chats.get(state.agent.id) : null;
+  const hasProposal = state.view === "review" || (state.view === "chat" && !!chat?.thread.querySelector(".console-proposal"));
+  $("session-body").textContent = t(hasProposal ? "session.expired.body.proposal" : "session.expired.body");
   const d = /** @type {HTMLDialogElement} */ ($("session-sheet"));
   d.showModal();
   $("session-title").focus();
   alertText(t("session.expired.title"));
 }
+// Iris S5: Escape must not dismiss the session dialog into a dead console; the only way on is Sign in.
+$("session-sheet").addEventListener("cancel", (e) => e.preventDefault());
 $("session-signin").addEventListener("click", () => {
   /** @type {HTMLDialogElement} */ ($("session-sheet")).close();
   showSignIn();
@@ -323,7 +355,9 @@ async function loadAgents({ replace = false } = {}) {
     if (handleAuthError(e)) return;
     showView("agents", { replace: true });
     const retry = h("button", { type: "button", class: "btn btn--secondary", onclick: () => loadAgents({ replace: true }) }, t("common.tryAgain"));
-    st.replaceChildren(h("div", { class: "console-error" }, h("p", {}, navigator.onLine ? t("agents.error") : t("agents.offline")), retry));
+    const msg = navigator.onLine ? t("agents.error") : t("agents.offline");
+    st.replaceChildren(h("div", { class: "console-error" }, h("p", {}, msg), retry));
+    alertText(msg); // Iris S7
   } finally {
     list.removeAttribute("aria-busy");
   }
@@ -336,7 +370,7 @@ function renderAgents() {
   const st = $("agents-state");
   list.replaceChildren();
   if (!state.agents.length) {
-    st.replaceChildren(h("p", {}, t("agents.empty"), " ", h("a", { href: "/guide/" }, "Open the Guide")));
+    st.replaceChildren(h("p", {}, t("agents.empty"), " ", h("a", { href: "/guide/" }, t("agents.guideLink"))));
     return;
   }
   st.replaceChildren();
@@ -386,12 +420,12 @@ function renderAgents() {
 
 // ------------------------------------------------------------------ 2.4 chat
 
-const nameOf = (agent) => agent?.firstName || agent?.id || "The agent";
+const nameOf = (agent) => agent?.firstName || agent?.id || t("chat.agentFallback");
 
 function chatFor(agentId) {
   let c = state.chats.get(agentId);
   if (!c) {
-    c = { messages: [], thread: /** @type {HTMLOListElement} */ (h("ol", { class: "chat console-thread", "aria-label": "Conversation" })), busy: false, lastUser: "" };
+    c = { messages: [], thread: /** @type {HTMLOListElement} */ (h("ol", { class: "chat console-thread", "aria-label": t("chat.conversation") })), busy: false, lastUser: "" };
     state.chats.set(agentId, c);
   }
   return c;
@@ -431,9 +465,15 @@ function updateComposer() {
   const input = /** @type {HTMLTextAreaElement} */ ($("chat-input"));
   const send = /** @type {HTMLButtonElement} */ ($("chat-send"));
   input.disabled = !navigator.onLine;
-  send.hidden = busy;
   $("chat-stop").hidden = !busy;
-  send.disabled = busy || !navigator.onLine || !input.value.trim() || (c?.cooldownUntil ?? 0) > Date.now();
+  // Iris S2: Send stays in place and is aria-disabled while busy, so focus is never dropped from it.
+  setAriaDisabled(send, busy || !navigator.onLine || !input.value.trim() || (c?.cooldownUntil ?? 0) > Date.now());
+}
+
+/** Iris S2: after a button that had focus goes away, focus Stop while a reply streams, else the message box. */
+function focusComposer() {
+  const c = state.agent ? state.chats.get(state.agent.id) : null;
+  (c?.busy ? $("chat-stop") : $("chat-input")).focus();
 }
 
 $("chat-input").addEventListener("input", updateComposer);
@@ -444,7 +484,7 @@ $("chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = /** @type {HTMLTextAreaElement} */ ($("chat-input"));
   const text = input.value.trim();
-  if (!text || !state.agent) return;
+  if (!text || !state.agent || isAriaDisabled($("chat-send"))) return;
   input.value = "";
   sendMessage(text);
 });
@@ -471,7 +511,7 @@ function sendMessage(text, { visible = true } = {}) {
   const agent = state.agent;
   const c = chatFor(agent.id);
   c.thread.querySelector("[data-empty]")?.remove();
-  if (visible) c.thread.append(bubble("You", "user", text).li);
+  if (visible) c.thread.append(bubble(t("chat.you"), "user", text).li);
   c.messages.push({ role: "user", content: text });
   c.lastUser = text;
   streamReply(agent, c);
@@ -495,7 +535,11 @@ async function streamReply(agent, c) {
   let ended = false;
   let handoff = null;
   let errorCode = null;
-  const finish = () => { li.removeAttribute("aria-busy"); typing.remove(); c.busy = false; state.abort = null; updateComposer(); };
+  const finish = () => {
+    const stopHadFocus = document.activeElement === $("chat-stop");
+    li.removeAttribute("aria-busy"); typing.remove(); c.busy = false; state.abort = null; updateComposer();
+    if (stopHadFocus) $("chat-input").focus(); // Iris S2: Stop is about to hide
+  };
   try {
     const res = await api("/api/agent-chat", {
       method: "POST",
@@ -542,7 +586,8 @@ async function streamReply(agent, c) {
     }
     if (!reply) li.remove();
     else c.messages.push({ role: "assistant", content: reply });
-    return inlineError(c, t("chat.error.generic"), retryButton(c));
+    // Wren: say "offline" when that's why the stream broke.
+    return inlineError(c, navigator.onLine ? t("chat.error.generic") : t("chat.error.offline"), retryButton(c));
   }
   if (!reply && !handoff && !errorCode) textEl.textContent = "…";
   if (handoff) {
@@ -551,32 +596,46 @@ async function streamReply(agent, c) {
   }
   if (reply) c.messages.push({ role: "assistant", content: reply });
   if (errorCode === "refusal") return inlineError(c, t("chat.error.declined", { firstName: name }));
-  if (errorCode === "max_tokens") return inlineError(c, t("chat.error.cutoff"), h("button", { type: "button", class: "btn btn--secondary", onclick: (ev) => { ev.currentTarget.closest("li")?.remove(); sendMessage(t("chat.continue.prompt")); } }, t("chat.continue")));
+  if (errorCode === "max_tokens") return inlineError(c, t("chat.error.cutoff"), continueButton("btn btn--secondary", t("chat.continue"), () => sendMessage(t("chat.continue.prompt"))));
   if (errorCode === "budget_exceeded") return inlineError(c, t("chat.error.budget"));
   if (errorCode) return inlineError(c, t("chat.error.generic"), retryButton(c));
   announce(t("chat.replied", { firstName: name }));
 }
 
 function inlineError(c, message, action = null) {
-  c.thread.append(h("li", { class: "console-inline-error", role: "group", "aria-label": "Error" }, h("p", {}, message), action));
+  // Iris S1: role="group" goes on a div inside the li, never on the li itself.
+  c.thread.append(h("li", { class: "console-inline-error" }, h("div", { role: "group", "aria-label": t("common.error") }, h("p", {}, message), action)));
   alertText(message);
   scrollToEnd();
 }
 
+/**
+ * A button that removes its own block and starts a new reply. It needs a connection (aria-disabled offline, Wren)
+ * and moves focus to Stop once the block is gone (Iris S2).
+ */
+function continueButton(cls, label, run) {
+  return h("button", { type: "button", class: cls, "data-needs-online": "", "aria-disabled": navigator.onLine ? null : "true", onclick: (ev) => {
+    const b = /** @type {HTMLElement} */ (ev.currentTarget);
+    if (isAriaDisabled(b)) return;
+    b.closest(".console-thread > li")?.remove();
+    run();
+    focusComposer();
+  } }, label);
+}
+
 /** "Try again" resends the conversation as it stands (the last user message is already in it). */
 function retryButton(c) {
-  return h("button", { type: "button", class: "btn btn--secondary", onclick: (ev) => {
-    ev.currentTarget.closest("li")?.remove();
+  return continueButton("btn btn--secondary", t("common.tryAgain"), () => {
     if (c.messages.at(-1)?.role !== "user") c.messages.push({ role: "user", content: c.lastUser || t("chat.continue.prompt") });
     streamReply(state.agent, c);
-  } }, t("common.tryAgain"));
+  });
 }
 
 function rateLimited(c) {
   c.cooldownUntil = Date.now() + 60_000;
   const note = h("p", { class: "field__hint" }, t("chat.retryIn", { n: 60 }));
   const btn = /** @type {HTMLButtonElement} */ (retryButton(c));
-  btn.disabled = true;
+  btn.disabled = true; // never focused yet, so disabled is fine here
   inlineError(c, t("chat.error.rateLimit"), [note, btn]);
   updateComposer();
   const tick = setInterval(() => {
@@ -593,12 +652,11 @@ function showHandoff(c, agent) {
     h("section", { "aria-labelledby": titleId },
       h("h2", { id: titleId, class: "console-h3" }, t("chat.handoff.title")),
       h("p", {}, t("chat.handoff.body", { firstName: name })),
-      h("button", { type: "button", class: "btn btn--primary", onclick: (ev) => {
-        ev.currentTarget.closest("li")?.remove();
+      continueButton("btn btn--primary", t("chat.handoff.continue"), () => {
         c.messages.push({ role: "user", content: t("chat.handoff.prompt") });
         c.lastUser = t("chat.handoff.prompt");
         streamReply(agent, c);
-      } }, t("chat.handoff.continue"))));
+      })));
   c.thread.append(block);
   announce(t("chat.handoff.announce", { firstName: name }));
   scrollToEnd();
@@ -641,12 +699,12 @@ function setProposalStatus(id, status, commitUrl = null) {
     p.statusEl.prepend(h("span", { "aria-hidden": "true" }, "✓ "));
     if (commitUrl) p.statusEl.append(" ", extLink(commitUrl, t("proposal.viewCommit")));
   }
-  announce(statusText(status));
+  // No announcement here (Iris S6): the review banner or result view already says it once.
 }
 
 function extLink(href, text) {
   const safe = /^https:\/\//.test(href) ? href : "#";
-  return h("a", { href: safe, target: "_blank", rel: "noopener noreferrer" }, text, h("span", { class: "sr-only" }, " (opens in a new tab)"));
+  return h("a", { href: safe, target: "_blank", rel: "noopener noreferrer" }, text, h("span", { class: "sr-only" }, t("common.opensNewTab")));
 }
 
 // ------------------------------------------------------------------ 2.6 review
@@ -669,7 +727,7 @@ async function openReview(id, { fromHistory = false } = {}) {
   } catch (e) {
     if (handleAuthError(e)) return;
     body.replaceChildren(
-      h("h1", { id: "review-title", tabindex: "-1" }, t("review.error")),
+      h("h1", { id: "review-title", tabindex: "-1" }, navigator.onLine ? t("review.error") : t("review.error.offline")),
       h("button", { type: "button", class: "btn btn--secondary", onclick: () => openReview(id, { fromHistory: true }) }, t("common.tryAgain")));
     $("review-title").focus();
   } finally {
@@ -705,12 +763,16 @@ function renderReview(data) {
     return;
   }
   if (data.status === "pending") parts.splice(3, 0, h("p", {}, h("a", { href: "#review-actions", class: "console-skip" }, t("review.skipToActions"))));
-  if (data.files.some((f) => f.stale)) parts.push(h("p", { class: "console-notice" }, t("review.stale", { firstName: name })));
+  // Wren: the stale notice carries its own redo button.
+  if (data.files.some((f) => f.stale))
+    parts.push(h("div", { class: "console-notice stack" }, h("p", {}, t("review.stale", { firstName: name })),
+      h("button", { type: "button", class: "btn btn--secondary", onclick: redoProposal }, t("review.conflict.redo", { firstName: name }))));
 
-  parts.push(h("ul", { class: "console-filelist", "aria-label": `${n} ${n === 1 ? "file" : "files"}` },
+  parts.push(h("ul", { class: "console-filelist", "aria-label": t("review.files", { n }) },
     data.files.map((f, i) => h("li", {},
       h("a", { href: `#diff-${i}` }, h("code", {}, f.path)), " ",
       h("span", { class: "console-tag" }, t(FILE_WORD[f.action] ?? "review.file.update")), " ",
+      f.warnings?.length ? [h("span", { class: "console-tag console-tag--warn" }, t("review.file.warning")), " "] : null,
       h("span", { class: "muted" }, t("review.file.counts", { a: f.added ?? 0, r: f.removed ?? 0 }))))));
 
   data.files.forEach((f, i) => parts.push(renderFileDiff(f, i)));
@@ -725,7 +787,7 @@ function renderReview(data) {
   }
   body.replaceChildren(...parts);
   updateReviewActions();
-  if (data.status !== "pending") showReviewBanner(data.status, data);
+  if (data.status !== "pending") showReviewBanner(data.status, { ...data, reason: data.conflictReason });
   else $("review-title").focus();
 }
 
@@ -733,10 +795,10 @@ function renderFileDiff(f, i) {
   const section = h("section", { class: "diff console-diff", id: `diff-${i}`, "aria-labelledby": `diff-${i}-title` });
   const header = h("div", { class: "diff__file" },
     h("h2", { class: "diff__path", id: `diff-${i}-title` }, f.path),
-    h("span", { class: "diff__counts" }, `${t(FILE_WORD[f.action] ?? "review.file.update")}. ${t("review.file.counts", { a: f.added ?? 0, r: f.removed ?? 0 })}. ${f.bytes ?? 0} bytes`));
+    h("span", { class: "diff__counts" }, `${t(FILE_WORD[f.action] ?? "review.file.update")}. ${t("review.file.counts", { a: f.added ?? 0, r: f.removed ?? 0 })}. ${t("review.file.bytes", { n: f.bytes ?? 0 })}`));
   section.append(header);
   if (f.warnings?.length) section.append(h("p", { class: "console-notice console-notice--warn" }, h("span", { "aria-hidden": "true" }, "⚠ "), t("review.warnings", { list: f.warnings.join(", ") })));
-  if (f.stale) section.append(h("p", { class: "console-notice" }, t("proposal.card.conflict")));
+  if (f.stale) section.append(h("p", { class: "console-notice" }, t("review.file.stale")));
   if (typeof f.diff !== "string") return section;
   const parsed = parseUnifiedDiff(f.diff);
   const rows = h("div", { class: "diff__body" });
@@ -744,15 +806,17 @@ function renderFileDiff(f, i) {
     if (hunk.gapBefore > 0) rows.append(h("div", { class: "diff__row console-gap" }, h("span", { class: "diff__num", "aria-hidden": "true" }), h("span", { class: "diff__sign", "aria-hidden": "true" }), h("span", { class: "diff__code" }, t("review.diff.gap", { n: hunk.gapBefore }))));
     hunk.rows.forEach((r, j) => {
       const sign = r.kind === "add" ? "+" : r.kind === "del" ? "−" : " ";
-      const hidden = r.kind === "add" ? t("review.diff.added") : r.kind === "del" ? t("review.diff.removed") : null;
+      // Iris S9: context lines get the hidden "Unchanged: " prefix too.
+      const hidden = r.kind === "add" ? t("review.diff.added") : r.kind === "del" ? t("review.diff.removed") : t("review.diff.unchanged");
       const num = r.kind === "del" ? r.oldNo : r.newNo;
       rows.append(h("div", { class: `diff__row diff__row--${r.kind === "add" ? "add" : r.kind === "del" ? "del" : "ctx"}` },
-        h("span", { class: "diff__num", "aria-hidden": j === 0 ? null : "true" }, j === 0 ? h("span", { class: "sr-only" }, "Line ") : null, String(num ?? "")),
+        h("span", { class: "diff__num", "aria-hidden": j === 0 ? null : "true" }, j === 0 ? h("span", { class: "sr-only" }, t("review.diff.line")) : null, String(num ?? "")),
         h("span", { class: "diff__sign", "aria-hidden": "true" }, sign),
         h("code", { class: "diff__code" }, hidden ? h("span", { class: "sr-only" }, hidden) : null, r.text)));
     });
   }
-  const scroll = h("div", { class: "diff__scroll", role: "region", tabindex: "0", "aria-label": `Diff for ${f.path}` }, rows);
+  // Iris S9: no tabindex: lines wrap (console.css), so the region never scrolls and needs no keyboard stop.
+  const scroll = h("div", { class: "diff__scroll", role: "region", "aria-label": t("review.diff.region", { path: f.path }) }, rows);
   const changed = parsed.added + parsed.removed;
   if (changed > COLLAPSE_OVER) {
     scroll.hidden = true;
@@ -770,10 +834,8 @@ function renderFileDiff(f, i) {
 
 function updateReviewActions() {
   const off = !navigator.onLine;
-  for (const id of ["review-reject", "review-approve"]) {
-    const b = /** @type {HTMLButtonElement | null} */ (document.getElementById(id));
-    if (b && !b.hasAttribute("aria-busy")) b.disabled = off;
-  }
+  const busy = !!document.querySelector("#review-actions [aria-busy]");
+  for (const id of ["review-reject", "review-approve"]) setAriaDisabled(document.getElementById(id), off || busy);
   const o = document.getElementById("review-offline");
   if (o) o.hidden = !off;
 }
@@ -785,21 +847,30 @@ function showReviewBanner(kind, extra = {}) {
   document.querySelector(".console-skip")?.remove();
   const banner = $("review-banner");
   const discard = h("button", { type: "button", class: "btn btn--secondary", onclick: discardProposal }, t("review.discard"));
-  const back = h("button", { type: "button", class: "btn btn--secondary", onclick: backToChat }, "Back to chat");
+  const back = h("button", { type: "button", class: "btn btn--secondary", onclick: backToChat }, t("review.back"));
   let content;
+  let message;
   if (kind === "conflict") {
-    content = [h("p", {}, t("review.conflict", { firstName: name })), h("div", { class: "cluster" },
+    // Kai: not-applicable = GitHub refused the tree/commit itself; the other two reasons are "the site changed".
+    message = extra.reason === "not-applicable" ? t("review.conflict.notApplicable") : t("review.conflict", { firstName: name });
+    content = [h("p", {}, message), h("div", { class: "cluster" },
       h("button", { type: "button", class: "btn btn--primary", onclick: redoProposal }, t("review.conflict.redo", { firstName: name })), discard)];
   } else if (kind === "not_allowed") {
-    content = [h("p", {}, t("review.rejectedPath")), h("ul", {}, (extra.paths ?? []).map((p) => h("li", {}, h("code", {}, String(p))))), discard];
+    message = t("review.rejectedPath");
+    content = [h("p", {}, message), h("ul", {}, (extra.paths ?? []).map((p) => h("li", {}, h("code", {}, String(p))))), discard];
   } else if (kind === "committed") {
-    content = [h("p", {}, t("review.alreadyApproved")), h("div", { class: "cluster" }, extra.commitUrl ? extLink(extra.commitUrl, t("proposal.viewCommit")) : null, back)];
+    message = t("review.alreadyApproved");
+    content = [h("p", {}, message), h("div", { class: "cluster" }, extra.commitUrl ? extLink(extra.commitUrl, t("proposal.viewCommit")) : null, back)];
   } else if (kind === "committing") {
-    content = [h("p", {}, t("review.committing")), back];
+    message = t("review.committing");
+    content = [h("p", {}, message), back];
   } else {
-    content = [h("p", {}, t("review.alreadyRejected")), back];
+    message = t("review.alreadyRejected");
+    content = [h("p", {}, message), back];
   }
-  banner.replaceChildren(h("div", { class: "console-banner-block", role: "alert" }, content));
+  // Iris S6: no role="alert" on the block; the message is said exactly once, here.
+  banner.replaceChildren(h("div", { class: "console-banner-block" }, content));
+  alertText(message);
   banner.querySelector("button, a")?.focus();
 }
 
@@ -807,14 +878,15 @@ async function rejectProposal() {
   const id = state.review?.id;
   const reject = /** @type {HTMLButtonElement} */ ($("review-reject"));
   const approve = /** @type {HTMLButtonElement} */ ($("review-approve"));
-  reject.disabled = approve.disabled = true;
+  if (isAriaDisabled(reject)) return;
   reject.setAttribute("aria-busy", "true");
+  updateReviewActions();
   reject.textContent = t("review.rejecting");
   try {
     const res = await api(`/api/proposals/${encodeURIComponent(id)}/reject`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     if (res.ok) return afterRejected(id);
-    if (res.status === 409) { setProposalStatus(id, body.status, body.commitUrl); return showReviewBanner(body.status, body); }
+    if (res.status === 409) { reject.removeAttribute("aria-busy"); setProposalStatus(id, body.status, body.commitUrl); return showReviewBanner(body.status, body); }
     throw new Error(String(res.status));
   } catch (e) {
     if (handleAuthError(e)) return;
@@ -861,18 +933,27 @@ function openConfirm() {
   const n = data.files.length;
   closeSheets();
   $("confirm-body").textContent = t("confirm.body", { n });
+  const warned = data.files.filter((f) => f.warnings?.length).length;
+  $("confirm-warnings").textContent = warned ? t("confirm.warnings", { n: warned }) : "";
+  $("confirm-warnings").hidden = !warned;
   $("confirm-paths").replaceChildren(...data.files.map((f) => h("li", {}, h("code", {}, f.path), " ", h("span", { class: "console-tag" }, t(FILE_WORD[f.action] ?? "review.file.update")))));
   const btn = /** @type {HTMLButtonElement} */ ($("confirm-approve"));
   btn.textContent = t("confirm.approve", { n });
-  btn.disabled = !navigator.onLine;
   btn.removeAttribute("aria-busy");
+  setAriaDisabled(btn, !navigator.onLine);
+  setAriaDisabled($("confirm-cancel"), false);
   $("confirm-error").hidden = true;
   const d = /** @type {HTMLDialogElement} */ ($("confirm-sheet"));
   d.showModal();
   $("confirm-title").focus();
 }
 
-$("confirm-cancel").addEventListener("click", () => /** @type {HTMLDialogElement} */ ($("confirm-sheet")).close());
+$("confirm-cancel").addEventListener("click", () => {
+  if (isAriaDisabled($("confirm-cancel"))) return;
+  /** @type {HTMLDialogElement} */ ($("confirm-sheet")).close();
+});
+// Iris S3 / Wren: while Approve is in flight, Escape can't close the sheet (the result must be shown).
+$("confirm-sheet").addEventListener("cancel", (e) => { if ($("confirm-approve").hasAttribute("aria-busy")) e.preventDefault(); });
 $("confirm-sheet").addEventListener("close", () => {
   const trigger = document.getElementById("review-approve");
   if (state.view === "review" && trigger && document.body.contains(trigger)) trigger.focus();
@@ -886,16 +967,20 @@ $("confirm-approve").addEventListener("click", async () => {
   const btn = /** @type {HTMLButtonElement} */ ($("confirm-approve"));
   const cancel = /** @type {HTMLButtonElement} */ ($("confirm-cancel"));
   const n = data.files.length;
-  btn.disabled = cancel.disabled = true;
+  if (isAriaDisabled(btn) || btn.hasAttribute("aria-busy")) return;
+  // Iris S4: aria-disabled, not disabled, so focus stays on the button through the request.
+  setAriaDisabled(btn, true);
+  setAriaDisabled(cancel, true);
   btn.setAttribute("aria-busy", "true");
   btn.textContent = t("confirm.approving");
   announce(t("confirm.approving"));
   const sheet = /** @type {HTMLDialogElement} */ ($("confirm-sheet"));
   const fail = (msg) => {
-    btn.disabled = !navigator.onLine;
-    cancel.disabled = false;
     btn.removeAttribute("aria-busy");
+    setAriaDisabled(btn, !navigator.onLine);
+    setAriaDisabled(cancel, false);
     btn.textContent = t("confirm.approve", { n });
+    btn.focus(); // Iris S4
     const err = $("confirm-error");
     err.textContent = msg;
     err.hidden = false;
@@ -906,12 +991,12 @@ $("confirm-approve").addEventListener("click", async () => {
     // The id is the only input; contents come from the stored proposal on the server.
     res = await api(`/api/proposals/${encodeURIComponent(id)}/approve`, { method: "POST" });
   } catch (e) {
-    cancel.disabled = false;
-    if (handleAuthError(e)) return;
-    return fail(t("confirm.error.network"));
+    if (handleAuthError(e)) { btn.removeAttribute("aria-busy"); setAriaDisabled(cancel, false); return; }
+    return fail(navigator.onLine ? t("confirm.error.network") : t("confirm.offline"));
   }
   const body = await res.json().catch(() => ({}));
-  cancel.disabled = false;
+  btn.removeAttribute("aria-busy");
+  setAriaDisabled(cancel, false);
   if (res.ok && body.status === "committed") {
     sheet.close();
     setProposalStatus(id, "committed", body.commitUrl);
@@ -920,20 +1005,17 @@ $("confirm-approve").addEventListener("click", async () => {
   if (res.ok && body.status === "conflict") {
     sheet.close();
     setProposalStatus(id, "conflict");
-    showReviewBanner("conflict");
-    return alertText(t("review.conflict", { firstName: nameOf(state.agent) }));
+    return showReviewBanner("conflict", { reason: body.reason }); // the banner alerts once (Iris S6)
   }
   if (res.status === 409) {
     sheet.close();
     if (body.status === "committed") { setProposalStatus(id, "committed", body.commitUrl); return showResult(n, body.commitUrl); }
     if (body.status) setProposalStatus(id, body.status, body.commitUrl);
-    showReviewBanner(body.status ?? "rejected", body);
-    return announce(body.status === "committed" ? t("review.alreadyApproved") : t("review.alreadyRejected"));
+    return showReviewBanner(body.status ?? "rejected", body);
   }
   if (res.status === 422) {
     sheet.close();
-    showReviewBanner("not_allowed", body);
-    return alertText(t("review.rejectedPath"));
+    return showReviewBanner("not_allowed", body);
   }
   fail(t("confirm.error.generic"));
 });
@@ -944,7 +1026,7 @@ function showResult(n, commitUrl) {
   const link = /** @type {HTMLAnchorElement} */ ($("result-commit"));
   link.href = /^https:\/\//.test(commitUrl ?? "") ? commitUrl : "#";
   link.hidden = !commitUrl;
-  $("result-status-text").textContent = "Deploying";
+  $("result-status-text").textContent = t("result.deploying");
   $("result-status").querySelector(".spinner")?.removeAttribute("hidden");
   clearTimeout(mayBeLiveTimer);
   mayBeLiveTimer = window.setTimeout(() => {

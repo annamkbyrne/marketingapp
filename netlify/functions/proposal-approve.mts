@@ -76,7 +76,7 @@ export default async (req: Request, context: Context): Promise<Response> => {
   const userId = owner.user.id;
   const id = context?.params?.id ?? "";
   if (!PROPOSAL_ID.test(id)) return errorResponse(400, "bad_request");
-  const gh = githubCfg(cfg);
+  const gh = githubCfg(cfg, FN);
   if (!gh) return errorResponse(503, "not_configured");
 
   let loaded;

@@ -14,6 +14,8 @@ import { logEvent } from "./http";
 export const PROD_ANTHROPIC_URL = "https://api.anthropic.com";
 export const PROD_GITHUB_API_URL = "https://api.github.com";
 export const DEFAULT_DAILY_TOKEN_BUDGET = 2_000_000;
+/** Rook T20: the branch only the production deploy may commit to. Previews use GITHUB_BRANCH=console-preview. */
+export const PRODUCTION_BRANCH = "main";
 
 export type Env = Record<string, string | undefined>;
 export type DeployCtx = { deploy?: { context?: string } } | undefined;
@@ -25,6 +27,13 @@ export type AppConfig = {
   /** null when SUPABASE_URL / SUPABASE_ANON_KEY are missing or invalid (fail closed). */
   supabase: { url: string; anonKey: string; issuers: string[] } | null;
   dailyTokenBudget: number;
+  /** Netlify deploy context (context.deploy.context, else env CONTEXT); null when unknown. */
+  deployContext: string | null;
+  /**
+   * Rook T20: true when a known non-production context is configured to write PRODUCTION_BRANCH on the REAL GitHub.
+   * githubCfg() then returns null, so every function answers 503 not_configured before any GitHub call.
+   */
+  previewTargetsProduction: boolean;
   /** Optional defense in depth (T5): if set, the user id must also be in this list. */
   consoleOwnerIds: string[] | null;
 };
@@ -130,23 +139,40 @@ export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
 
   const ids = (env.CONSOLE_OWNER_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
+  const githubApiUrl = override("GITHUB_API_URL", env, allowed, PROD_GITHUB_API_URL);
+  const effectiveBranch = branchOk ? branch : "main";
+  const deployContext = (ctx?.deploy?.context || env.CONTEXT || "").trim() || null;
+  // Unknown context → don't block (production must keep working). A local mock GitHub (honoured test override,
+  // never in production) can't reach the real repo, so it is not a production-branch write.
+  const previewTargetsProduction =
+    deployContext !== null && deployContext !== "production" && effectiveBranch === PRODUCTION_BRANCH && githubApiUrl === PROD_GITHUB_API_URL;
+
   return {
     overridesAllowed: allowed,
     anthropic: { apiKey: env.ANTHROPIC_API_KEY?.trim() || null, baseURL: override("ANTHROPIC_BASE_URL", env, allowed, PROD_ANTHROPIC_URL) },
     github: {
       token: env.GITHUB_TOKEN?.trim() || null,
       repo: repoOk ? repo : null,
-      branch: branchOk ? branch : "main",
-      apiUrl: override("GITHUB_API_URL", env, allowed, PROD_GITHUB_API_URL),
+      branch: effectiveBranch,
+      apiUrl: githubApiUrl,
     },
     supabase,
     dailyTokenBudget,
+    deployContext,
+    previewTargetsProduction,
     consoleOwnerIds: ids.length ? ids : null,
   };
 }
 
-/** GitHub client config for Kai's github.ts, or null if the token or repo is missing (→ 503 not_configured). */
-export function githubCfg(cfg: AppConfig): { repo: string; branch: string; token: string; apiUrl: string } | null {
+/**
+ * GitHub client config for Kai's github.ts, or null (→ 503 not_configured) if the token or repo is missing, or if a
+ * non-production deploy would write the production branch (Rook T20; logged with context and branch only).
+ */
+export function githubCfg(cfg: AppConfig, fn = "config"): { repo: string; branch: string; token: string; apiUrl: string } | null {
   const { token, repo, branch, apiUrl } = cfg.github;
+  if (cfg.previewTargetsProduction) {
+    logEvent({ fn, reason: "preview_targets_production_branch", context: cfg.deployContext, branch });
+    return null;
+  }
   return token && repo ? { repo, branch, token, apiUrl } : null;
 }
