@@ -140,15 +140,18 @@ Everything a client reads is static. Functions exist only where a secret or a wr
 [[headers]]
   for = "/*"
   [headers.values]
-    # Target: connect-src pinned to the one project origin (Rook §3.6). Shipped today: https://*.supabase.co (open item).
     # 'wasm-unsafe-eval' lets Pagefind compile its WebAssembly; it does not allow JS eval.
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://<project-ref>.supabase.co; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
+    # connect-src https://*.supabase.co is the v1 default. TODO(owner) at go-live: pin it to the exact
+    # https://<project-ref>.supabase.co, and add the Supabase custom domain too if one is used (Rook §3.6).
+    # frame-src 'none': no iframes. upgrade-insecure-requests: stray http:// subresources load over https.
+    # HSTS has NO includeSubDomains until the owner confirms every subdomain of the custom domain is HTTPS.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
     Cross-Origin-Opener-Policy = "same-origin"
-    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Strict-Transport-Security = "max-age=31536000"
 [[headers]]
   for = "/sw.js"                   # no-cache; also /manifest.webmanifest and /pagefind/* revalidate,
   [headers.values]                 # /_astro/* is immutable for a year
@@ -157,7 +160,7 @@ Everything a client reads is static. Functions exist only where a secret or a wr
 
 > **Correction (2026-11-29):** Netlify's custom headers "apply only to files Netlify serves from our own backing store", so a `[[headers]]` rule for `/api/*` would not reach function responses. Every function sets its own `cache-control: no-store` and security headers instead (see `knowledge/netlify-engineer/docs/netlify-headers-edge-functions-deploys.md`).
 
-`connect-src` is `'self'` plus the one Supabase project origin: the browser talks to our own functions and, on `/agents/` only, to Supabase Auth. It never calls Claude or GitHub directly. Google sign-in is a top-level redirect (to Supabase, then Google, then back to `/agents/`), not a fetch, so it needs no extra CSP source. Changing the CSP needs security sign-off.
+`connect-src` is `'self'` plus Supabase (today `https://*.supabase.co`; the go-live target is the exact origin or origins the browser calls, see `SUPABASE_URL` below): the browser talks to our own functions and, on `/agents/` only, to Supabase Auth. If a Supabase custom domain is used, `connect-src` must include it too, because the browser then calls Supabase on that domain. It never calls Claude or GitHub directly. Google sign-in is a top-level redirect (to Supabase, then Google, then back to `/agents/`), not a fetch, so it needs no extra CSP source. Changing the CSP needs security sign-off.
 
 ## Routes
 
@@ -210,13 +213,26 @@ Use `getStore({ name, consistency: "strong" })` for all of these: eventual consi
 | `GITHUB_TOKEN` | agent-chat (read tools), proposal-get, proposal-approve | **yes** | Fine-grained PAT, this repo only, Contents read/write (doc 4) |
 | `GITHUB_REPO` | same | no | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | same | no | `main` |
-| `SUPABASE_URL` | config, every console function (`getUser`) | no | `https://<project-ref>.supabase.co`; can point at a mock in tests |
+| `SUPABASE_URL` | config, every console function (`getUser`), and the browser (returned by `/api/config`) | no | The one Supabase origin that both the functions and the browser's supabase-js call. Without a custom domain: the project URL `https://<project-ref>.supabase.co`. **With a custom domain: the custom domain** (see below). Must match `https://<ref>.supabase.co` or equal `SUPABASE_CUSTOM_DOMAIN` exactly, else 503. Local mock only when test overrides are allowed |
 | `SUPABASE_ANON_KEY` | config, every console function | no (public by design) | Returned to the browser by `/api/config`. Never set `SUPABASE_SERVICE_ROLE_KEY` |
 | `DAILY_TOKEN_BUDGET` | budget check | no | Optional; default `2000000` |
 | `CONSOLE_OWNER_IDS` | every console function | no | Optional comma-separated Supabase user ids, on top of the role check |
-| `SUPABASE_CUSTOM_DOMAIN` | config, every console function | no | Optional; https origin used instead of `*.supabase.co` |
+| `SUPABASE_CUSTOM_DOMAIN` | config, every console function | no | Optional. The Supabase custom domain as an `https://` origin, no path (for example `https://auth.example.com`). It is never called by itself. It does two things: it lets `SUPABASE_URL` be a non-`*.supabase.co` origin (only if the two are equal), and it adds a second accepted token issuer. Leave it unset if there is no custom domain |
 
 All functions read env only through `netlify/functions/_lib/config.ts`.
+
+**Supabase custom domain: how the two variables fit together** (code: `_lib/config.ts` `supabaseUrlOk`, `_lib/http.ts` `tokenPrefilter`; issuer rule by Rook, Wave 3):
+
+| Setup | `SUPABASE_URL` | `SUPABASE_CUSTOM_DOMAIN` | `connect-src` must include |
+|---|---|---|---|
+| No custom domain (v1 default) | `https://<project-ref>.supabase.co` | unset | `https://<project-ref>.supabase.co` |
+| Custom domain (recommended form) | the custom domain, e.g. `https://auth.example.com` | the same value | the custom domain **and** `https://<project-ref>.supabase.co` |
+
+- **Why `SUPABASE_URL` is the custom domain when there is one.** `/api/config` hands `SUPABASE_URL` to the browser, so it decides which host the owner's sign-in (including the Google redirect) goes through. The point of a custom domain is that sign-in shows the owner's domain, so `SUPABASE_URL` must be it. The functions use the same value for `getUser`.
+- **Why the custom domain is set twice.** `config.ts` accepts a `SUPABASE_URL` outside `*.supabase.co` only when it equals `SUPABASE_CUSTOM_DOMAIN` exactly. Two deliberate settings mean one bad paste can't send sign-in checks to another host; a mismatch fails closed with 503 `not_configured` and logs `config_invalid`.
+- **Token issuer.** The JWT pre-check accepts `iss` equal to `${SUPABASE_URL}/auth/v1` or, when set, `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` (Rook's ruling; Quinn is implementing it; before that change the code accepts only the first). The second form also covers the supported fallback setup, where `SUPABASE_URL` stays the project URL and only `SUPABASE_CUSTOM_DOMAIN` is set. The pre-check can only reject; `getUser` is still the real check.
+- **Why the project origin stays in `connect-src`.** It costs nothing (same project) and keeps the fallback setup working. Drop it only after testing sign-in, token refresh and the console with the custom domain alone.
+- **Not verified:** which `iss` Supabase Auth puts in tokens after a custom domain is activated, and whether the project URL keeps working alongside it. Check both against Supabase's custom-domain docs and a real sign-in at go-live. A mismatch shows up as 401 with log reason `bad_token` on every console call. In the recommended form both accepted issuers are the custom domain, so if tokens turn out to carry the project-URL issuer, switch to the fallback form (`SUPABASE_URL` = project URL, `SUPABASE_CUSTOM_DOMAIN` set), which accepts both.
 
 **Tests and local only** (never set on Netlify in any context; ADR 0003 §4 as refined by ADR 0004 §4):
 

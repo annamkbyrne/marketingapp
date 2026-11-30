@@ -2,7 +2,7 @@
 
 > **v1 update (2026-11-29, Arlo):** the console is at `/agents/` (not `/console/`), sign-in is Supabase Auth with a `super_admin` role check (§4.4, ADR 0002), and background jobs (§4.3) are deferred (ADR 0003). Endpoint contracts: [`docs/design/api.md`](design/api.md). Where the rest of this doc says "admin session", read "valid Supabase bearer token with `app_metadata.role === "super_admin"`".
 >
-> **Wave 3 update (2026-11-30, Arlo):** §4.1, §4.2 and §4.4 now describe what shipped (ADR 0004). The write allow-list is content Markdown plus `docs/guides/` only, the chat sketch is replaced by the shipped structure, and console prompts don't include skills. §4.3 is still the deferred job design.
+> **Wave 3 update (2026-11-30, Arlo):** §4.1, §4.2 and §4.4 now describe what shipped (ADR 0004). The write allow-list is content Markdown only (`docs/guides/` was removed by Rook's ruling S1, 2026-11-30), the chat sketch is replaced by the shipped structure, and console prompts don't include skills. §4.3 is still the deferred job design.
 
 The Agent Console is a page inside the deployed app (`/agents/`) where the owner:
 
@@ -176,22 +176,21 @@ GitHub's docs: choose "the minimal repository access" and "the minimal permissio
 
 The allow-list lives in `netlify/functions/_lib/allowlist.ts`, which is itself **outside** the allow-list, so an agent can't widen its own permissions.
 
-As shipped (ADR 0004 §6; Atlas Wave 2, Rook §3.8). The file is the source of truth; this is a summary:
+As decided (ADR 0004 §6; Atlas Wave 2, Rook §3.8, narrowed by Rook's ruling S1 on 2026-11-30). The file is the source of truth; this is a summary:
 
 ```ts
 export const WRITE_ALLOW = [
   /^content\/(blog|articles|trainings|resources)\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
-  /^docs\/guides\/[a-z0-9]+(-[a-z0-9]+)*\.md$/,
 ];
 // WRITE_DENY is checked FIRST, so widening an allow rule later can't open these:
 // netlify/, netlify.toml, .github/, .claude/, knowledge/, ALL of src/, public/, scripts/, tests/, dist/,
 // node_modules/, package and lock files, tool configs, tsconfig, git files, CLAUDE.md, README.md,
-// docs/README|expert-roster|agent-brains|content-plan|0N-*.md, docs/adr|security|design/,
+// docs/README|expert-roster|agent-brains|content-plan|0N-*.md, docs/adr|security|design|guides/,
 // any dotfile or dot-directory, and any code/markup/config extension (.js .ts .astro .html .svg .css .json .toml .yml .sh …).
 // READ_DENY (github.ts): .env*, *.pem, *.key.
 ```
 
-There is **no Tier 2 (templates) and no CSS** in v1: all of `src/` is denied. Opening either needs a new ADR and security sign-off.
+There is **no Tier 2 (templates), no CSS and no docs** in v1: all of `src/` is denied, and so is all of `docs/`. `docs/guides/` is denied explicitly (`^docs\/guides\/` in `WRITE_DENY`) because it holds security runbooks; Penn changes guides through a normal reviewed commit. Opening any of them needs a new ADR and security sign-off.
 
 Validation, run in `propose_changes` **and again** in `proposal-approve` on the stored files (`checkProposal`):
 1. Normalize: reject empty or over-200-character paths, absolute paths, `.`/`..`/empty segments, backslashes, NUL and control characters, non-NFC Unicode.
@@ -200,7 +199,7 @@ Validation, run in `propose_changes` **and again** in `proposal-approve` on the 
 4. `<script` in content is a hard reject. Other risky HTML (iframe, object, embed, meta, link, base, form, style, `on…=`, `javascript:`, `data:text/html`) is stored as `warnings` and shown in review.
 5. For `content/` Markdown, run the same front-matter schema as the build, plus `slug` = file name and slug unique across the four folders. **Required, not yet built** (ADR 0004 §5). Until it ships, broken front matter is caught only by the build after Approve.
 
-**Why not allow everything?** Anything that runs during the build (`package.json` scripts, config files, `.astro` front matter) or on the server (functions) could change what the site does, read the build environment, or weaken the approval path itself. Stylesheets were dropped too: CSS shares the console's origin, so it could be used to restyle or hide the console UI (Rook T12b). The numbered docs instruct the Claude Code team, so a change to them could be used for prompt injection (T12c).
+**Why not allow everything?** Anything that runs during the build (`package.json` scripts, config files, `.astro` front matter) or on the server (functions) could change what the site does, read the build environment, or weaken the approval path itself. Stylesheets were dropped too: CSS shares the console's origin, so it could be used to restyle or hide the console UI (Rook T12b). The numbered docs instruct the Claude Code team, so a change to them could be used for prompt injection (T12c). The owner guides tell the owner how to set secrets, roles and rollbacks, so an injected edit there could talk the owner into a weaker setup (Rook S1).
 
 ### Approve: commit to GitHub
 

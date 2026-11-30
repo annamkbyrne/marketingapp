@@ -35,7 +35,7 @@ Stop at the first failure. POST endpoints run the method and Origin checks first
 | 1 | POST only: `Origin` present and equal to `new URL(req.url).origin`; if `Sec-Fetch-Site` is present it must be `same-origin` | 403 `bad_origin` |
 | 2 | `SUPABASE_URL` and `SUPABASE_ANON_KEY` present and valid (`https://<ref>.supabase.co`, or exactly `SUPABASE_CUSTOM_DOMAIN`) | 503 `not_configured` |
 | 3 | `Authorization` header present | 401 `unauthorized` |
-| 4 | Pre-filter (can only reject): `Bearer <a>.<b>.<c>` (base64url parts, ≤ 4,103 chars); unverified payload has `exp` in the future and `iss === SUPABASE_URL + "/auth/v1"`. Nothing from the payload is used afterwards. Skipped only when test overrides are allowed (ADR 0004 §4), because the local mock issues plain tokens | 401 `unauthorized` |
+| 4 | Pre-filter (can only reject): `Bearer <a>.<b>.<c>` (base64url parts, ≤ 4,103 chars); unverified payload has `exp` in the future and `iss` equal to `SUPABASE_URL + "/auth/v1"` or, when `SUPABASE_CUSTOM_DOMAIN` is set, `SUPABASE_CUSTOM_DOMAIN + "/auth/v1"` (Rook, Wave 3; see docs/03 "Supabase custom domain"). Nothing from the payload is used afterwards. Skipped only when test overrides are allowed (ADR 0004 §4), because the local mock issues plain tokens | 401 `unauthorized` |
 | 5 | `supabase.auth.getUser(token)` with a 5 s timeout returns a user with no error | 401 `unauthorized`, or 503 `auth_unavailable` (network error, timeout, 5xx / `AuthRetryableFetchError`) |
 | 6 | `user.app_metadata?.role === "super_admin"` (never `user_metadata`) | 403 `forbidden` |
 | 7 | If `CONSOLE_OWNER_IDS` is set, `user.id` is in it | 403 `forbidden` |
@@ -331,9 +331,9 @@ All through `_lib/config.ts`. Set in the Netlify UI, Functions scope.
 
 | Name | Endpoints | Secret | Notes |
 |---|---|---|---|
-| `SUPABASE_URL` | config, all super_admin | no | Must be `https://<ref>.supabase.co` or exactly `SUPABASE_CUSTOM_DOMAIN`; else 503 |
+| `SUPABASE_URL` | config, all super_admin; returned to the browser by `/api/config` | no | The Supabase origin both sides call: the project URL, or the custom domain when one is used. Must be `https://<ref>.supabase.co` or exactly `SUPABASE_CUSTOM_DOMAIN`; else 503 |
 | `SUPABASE_ANON_KEY` | config, all super_admin | no (public by design) | |
-| `SUPABASE_CUSTOM_DOMAIN` | same | no | Optional, https only |
+| `SUPABASE_CUSTOM_DOMAIN` | same | no | Optional, https origin only. Permits a matching non-`*.supabase.co` `SUPABASE_URL` and adds `<it>/auth/v1` as an accepted `iss`. Full rules in docs/03 "Supabase custom domain" |
 | `CONSOLE_OWNER_IDS` | all super_admin | no | Optional comma-separated Supabase user ids; defence in depth on top of the role |
 | `ANTHROPIC_API_KEY` | agent-chat | **yes** | |
 | `GITHUB_TOKEN` | agent-chat, proposal-get, approve | **yes** | Fine-grained, Contents read/write, this repo only |
@@ -344,12 +344,12 @@ All through `_lib/config.ts`. Set in the Netlify UI, Functions scope.
 
 ## Tests this spec implies (for Tess and Quinn)
 
-- Every super_admin endpoint: no header → 401; non-JWT or expired or wrong-`iss` token → 401 without a Supabase call; mock Supabase 401 → 401; valid user with `user_metadata.role = "super_admin"` but no `app_metadata.role` → 403; user not in `CONSOLE_OWNER_IDS` (when set) → 403; mock Supabase down → 503; POSTs with a foreign `Origin` → 403 even with a valid token; `OPTIONS` → 405 with `Allow`.
+- Every super_admin endpoint: no header → 401; non-JWT or expired or wrong-`iss` token → 401 without a Supabase call; with `SUPABASE_CUSTOM_DOMAIN` set and `SUPABASE_URL` the project URL, a token whose `iss` is either `<url>/auth/v1` passes the pre-filter; mock Supabase 401 → 401; valid user with `user_metadata.role = "super_admin"` but no `app_metadata.role` → 403; user not in `CONSOLE_OWNER_IDS` (when set) → 403; mock Supabase down → 503; POSTs with a foreign `Origin` → 403 even with a valid token; `OPTIONS` → 405 with `Allow`.
 - `/api/config` returns exactly the two public keys.
 - `/api/agents` leaves out an agent with `model: claude-some-other-model`; never includes the body; reports `knowledgeOmitted` for an over-cap fixture.
 - Chat: auth failures are JSON, not SSE; 415 without JSON content type; 413 over 256 KB; 400 with 61 messages; a second concurrent stream → 429 `busy`; tool blocks in the posted history are never executed; `handoff` is sent when a fake clock passes 45 s and carries text-only messages; budget reached between turns → SSE `error` `budget_exceeded`; `done` is always last; the lock is released after an upstream error.
 - `list_files` / `read_file` refuse `netlify/`, `.claude/`, `knowledge/`, `src/` and `..` paths.
-- Propose: `create` on an existing path and `update` on a missing one are refused; `<script>` is refused; warnings are stored. Once ADR 0004 §5 ships, a content file with a missing `outcome`, or a `slug` different from its file name, is refused with field errors.
+- Propose: `docs/guides/x.md` is refused (Rook S1), `content/blog/x.md` is allowed; `create` on an existing path and `update` on a missing one are refused; `<script>` is refused; warnings are stored. Once ADR 0004 §5 ships, a content file with a missing `outcome`, or a `slug` different from its file name, is refused with field errors.
 - Approve: ignores a request body with file contents; second approve → 409; two parallel approves → exactly one gets past the CAS; `knowledge/x.md` and `src/pages/agents/x.astro` stored in a tampered record → 422 `not_allowed`, no GitHub call; a record that fails `ProposalRecordSchema` → 404; moved `main` → `conflict`, no commit.
 - All mocks: Supabase, Anthropic and GitHub via their base-URL env vars, with `ALLOW_TEST_OVERRIDES=1`. No real network calls.
 
