@@ -249,8 +249,9 @@ describe("approve: fix round", () => {
       if (k === `proposals/${ID}` && v.data.includes('"status":"committed"')) throw new Error("blobs down");
       return realSet(k, v);
     }) as typeof map.set;
-    const sha = fakes.head();
     expect((await approve()).status).toBe(200); // landed, but the 'committed' save failed
+    const sha = fakes.head();
+    expect(stored().commitSha).toBe(sha);
     expect(stored()).toMatchObject({ status: "committing", commitSha: expect.stringMatching(/^d+\d$/) });
     map.set = realSet as typeof map.set;
     fakes.files[OLD] = "edited again after the commit\n"; // content-match can no longer prove it landed
