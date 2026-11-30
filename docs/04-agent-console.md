@@ -187,7 +187,7 @@ export const WRITE_ALLOW = [
 // node_modules/, package and lock files, tool configs, tsconfig, git files, CLAUDE.md, README.md,
 // docs/README|expert-roster|agent-brains|content-plan|0N-*.md, docs/adr|security|design|guides/,
 // any dotfile or dot-directory, and any code/markup/config extension (.js .ts .astro .html .svg .css .json .toml .yml .sh …).
-// READ_DENY (github.ts): .env*, *.pem, *.key.
+// READ_DENY (allowlist.ts, the only copy; github.ts imports it): .env*, *.pem, *.key, any dotfile or dot-directory.
 ```
 
 There is **no Tier 2 (templates), no CSS and no docs** in v1: all of `src/` is denied, and so is all of `docs/`. `docs/guides/` is denied explicitly (`^docs\/guides\/` in `WRITE_DENY`) because it holds security runbooks; Penn changes guides through a normal reviewed commit. Opening any of them needs a new ADR and security sign-off.

@@ -108,14 +108,19 @@ export const COPY = {
   "review.files": "{n} files",
   "review.files.one": "1 file",
   "review.file.bytes": "{n} bytes",
+  "review.file.bytes.one": "1 byte",
+  // Wren: KB from 1000 bytes up (1 KB = 1000 bytes); {n} has at most one decimal.
+  "review.file.kb": "{n} KB",
   "review.diff.line": "Line ",
   "review.diff.region": "Diff for {path}",
   "review.back": "Back to chat",
   "review.error.offline": "You're offline. Connect to load the changes.",
-  "review.conflict.notApplicable": "This change could not be applied.",
+  "review.conflict.notApplicable": "This change couldn't be applied to the site, so nothing was published. You can ask for a redo.",
   "review.diff.added": "Added: ",
   "review.diff.removed": "Removed: ",
   "review.diff.unchanged": "Unchanged: ",
+  // Iris: an empty diff line is read as "Unchanged: blank line" (or Added/Removed).
+  "review.diff.blank": "blank line",
   "review.diff.gap": "... {n} unchanged lines",
   "review.expand": "Show all {n} changed lines",
   "review.skipToActions": "Skip to Send back and Approve",
@@ -132,6 +137,7 @@ export const COPY = {
   "review.conflict": "The site changed after this was proposed. Ask {firstName} to redo it.",
   "review.conflict.redo": "Ask {firstName} to redo it",
   "review.conflict.prompt": "The site changed after your proposal, so it can't be published. Please read the current files again and propose the change again.",
+  "review.stale.prompt": "The site changed after your proposal, so approving may not work. Please read the current files again and propose the change again.",
   "review.stale": "The site changed since this was proposed, so approving may not work. Ask {firstName} to redo it.",
   "review.warnings": "Check this file before you approve. It has HTML the site doesn't normally need: {list}. If you didn't expect that, send it back.",
   "review.rejectedPath": "This proposal touches files agents aren't allowed to change. Nothing was published.",
@@ -156,7 +162,7 @@ export const COPY = {
   "result.committed.one": "Committed 1 file. Deploying now.",
   "result.mayBeLive": "The site should be live now.",
   "result.body": "Deploying now. The site updates in about a minute.",
-  "result.deploying": "Deploying",
+  "result.deploying": "Deploying...",
   "result.openSite": "Open the site",
   "result.backToChat": "Back to chat",
   "session.expired.title": "Please sign in again",
@@ -170,4 +176,11 @@ export function t(key, vars = {}) {
   const k = vars.n === 1 && COPY[`${key}.one`] ? `${key}.one` : key;
   const s = COPY[k] ?? key;
   return s.replace(/\{(\w+)\}/g, (_, name) => (vars[name] === undefined ? `{${name}}` : String(vars[name])));
+}
+
+/** Wren: "1 byte", "{n} bytes" below 1000, then "{n} KB" (1 KB = 1000 bytes, at most one decimal). */
+export function sizeText(bytes) {
+  const n = Math.max(0, Math.floor(Number(bytes) || 0));
+  if (n < 1000) return t("review.file.bytes", { n });
+  return t("review.file.kb", { n: Number((n / 1000).toFixed(1)) });
 }

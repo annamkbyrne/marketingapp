@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { checkPath, checkProposal, scanContent, LIMITS } from "../../../netlify/functions/_lib/allowlist";
+import { checkPath, checkProposal, scanContent, LIMITS, WRITE_DENY } from "../../../netlify/functions/_lib/allowlist";
 
 describe("write allow-list (Atlas Wave 2 + Rook §3.8, §5.25-26)", () => {
   it.each([
@@ -25,6 +25,12 @@ describe("write allow-list (Atlas Wave 2 + Rook §3.8, §5.25-26)", () => {
     "content/blog/caf\u0065\u0301.md", "content/blog/-x.md", "content/blog/x.md.js", "content/blog/sub/x.md", "",
     "content/blog/" + "a".repeat(300) + ".md",
   ])("denies %s", (p) => expect(checkPath(p).ok).toBe(false));
+
+  it("Rook R5: WRITE_DENY itself refuses every docs/ path (belt and braces, independent of the allow rule)", () => {
+    for (const p of ["docs/new-doc.md", "docs/notes/x.md", "docs/guides/x.md", "docs/x.txt"]) expect(WRITE_DENY.some((re) => re.test(p)), p).toBe(true);
+    expect(checkPath("docs/notes/x.md")).toEqual({ ok: false, reason: "denied path" });
+    expect(WRITE_DENY.some((re) => re.test("content/blog/docs.md"))).toBe(false);
+  });
 
   it("checkProposal enforces counts, duplicates, sizes and content", () => {
     const f = (path: string, content = "# hi\n") => ({ path, action: "create" as const, content });

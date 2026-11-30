@@ -5,7 +5,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { parseSse } from "./sse.js";
 import { parseUnifiedDiff } from "./diff.js";
-import { t } from "./copy.js";
+import { sizeText, t } from "./copy.js";
 
 // ------------------------------------------------------------------ DOM helpers (text only)
 
@@ -26,12 +26,24 @@ function h(tag, attrs = {}, ...children) {
 
 const liveStatus = $("live-status");
 const liveAlert = $("live-alert");
-/** Set a live region, then clear it after ~5 s so old messages don't linger for screen-reader users (Iris N1). */
+/**
+ * Set a live region, then clear it after ~5 s so old messages don't linger for screen-reader users (Iris N1).
+ * Iris: messages that arrive while the 50 ms timer is pending are queued and spoken together (e.g. "Proposal ready."
+ * followed at once by "… replied."), instead of the later one silently replacing the earlier one.
+ */
 function speak(region, text) {
   clearTimeout(region._clear);
-  region.textContent = "";
-  setTimeout(() => {
-    region.textContent = text;
+  if (region._pending) {
+    clearTimeout(region._pending);
+    if (region._queue.at(-1) !== text) region._queue.push(text);
+  } else {
+    region._queue = [text];
+    region.textContent = "";
+  }
+  region._pending = setTimeout(() => {
+    region._pending = 0;
+    region.textContent = region._queue.join(" ");
+    region._queue = [];
     region._clear = setTimeout(() => { region.textContent = ""; }, 5000);
   }, 50);
 }
@@ -431,7 +443,7 @@ function chatFor(agentId) {
   return c;
 }
 
-function openChat(agentId, { fromHistory = false } = {}) {
+function openChat(agentId, { fromHistory = false, scroll = true } = {}) {
   const agent = state.agents.find((a) => a.id === agentId);
   if (!agent) return showView("agents");
   state.agent = agent;
@@ -444,7 +456,8 @@ function openChat(agentId, { fromHistory = false } = {}) {
   if (!c.thread.children.length) renderChatEmpty(c, agent);
   showView("chat", { push: !fromHistory, replace: fromHistory });
   updateComposer();
-  scrollToEnd(true);
+  // Iris: Back to chat focuses the chat title; a forced scroll would push it off-screen, so only offer "Jump to latest".
+  scrollToEnd(scroll);
 }
 
 function renderChatEmpty(c, agent) {
@@ -738,7 +751,7 @@ async function openReview(id, { fromHistory = false } = {}) {
 $("review-back").addEventListener("click", backToChat);
 function backToChat() {
   const agentId = state.review?.data?.agentId ?? state.agent?.id;
-  if (agentId) openChat(agentId, { fromHistory: true });
+  if (agentId) openChat(agentId, { fromHistory: true, scroll: false });
   else showView("agents", { replace: true });
 }
 
@@ -763,10 +776,10 @@ function renderReview(data) {
     return;
   }
   if (data.status === "pending") parts.splice(3, 0, h("p", {}, h("a", { href: "#review-actions", class: "console-skip" }, t("review.skipToActions"))));
-  // Wren: the stale notice carries its own redo button.
-  if (data.files.some((f) => f.stale))
+  // Wren: the stale notice carries its own redo button (with its own prompt), and only while Approve is possible.
+  if (data.status === "pending" && data.files.some((f) => f.stale))
     parts.push(h("div", { class: "console-notice stack" }, h("p", {}, t("review.stale", { firstName: name })),
-      h("button", { type: "button", class: "btn btn--secondary", onclick: redoProposal }, t("review.conflict.redo", { firstName: name }))));
+      redoButton("btn btn--secondary", t("review.conflict.redo", { firstName: name }), t("review.stale.prompt"))));
 
   parts.push(h("ul", { class: "console-filelist", "aria-label": t("review.files", { n }) },
     data.files.map((f, i) => h("li", {},
@@ -786,16 +799,34 @@ function renderReview(data) {
       h("div", { class: "console-actions__row" }, reject, approve)));
   }
   body.replaceChildren(...parts);
+  watchActionsHeight();
   updateReviewActions();
   if (data.status !== "pending") showReviewBanner(data.status, { ...data, reason: data.conflictReason });
   else $("review-title").focus();
+}
+
+/**
+ * Iris finding 1 (WCAG 2.4.11): the sticky Send back / Approve bar must never cover the focused element. Its real
+ * height (it grows at 200% text) goes into --console-actions-h, which console.css adds to scroll-padding-bottom.
+ * CSSOM setProperty is allowed by our CSP (no inline style attribute is written).
+ */
+let actionsObserver = /** @type {ResizeObserver | null} */ (null);
+function watchActionsHeight() {
+  actionsObserver?.disconnect();
+  const bar = document.getElementById("review-actions");
+  const root = document.documentElement;
+  if (!bar || typeof ResizeObserver === "undefined") return;
+  const set = () => root.style.setProperty("--console-actions-h", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+  actionsObserver = new ResizeObserver(set);
+  actionsObserver.observe(bar);
+  set();
 }
 
 function renderFileDiff(f, i) {
   const section = h("section", { class: "diff console-diff", id: `diff-${i}`, "aria-labelledby": `diff-${i}-title` });
   const header = h("div", { class: "diff__file" },
     h("h2", { class: "diff__path", id: `diff-${i}-title` }, f.path),
-    h("span", { class: "diff__counts" }, `${t(FILE_WORD[f.action] ?? "review.file.update")}. ${t("review.file.counts", { a: f.added ?? 0, r: f.removed ?? 0 })}. ${t("review.file.bytes", { n: f.bytes ?? 0 })}`));
+    h("span", { class: "diff__counts" }, `${t(FILE_WORD[f.action] ?? "review.file.update")}. ${t("review.file.counts", { a: f.added ?? 0, r: f.removed ?? 0 })}. ${sizeText(f.bytes)}`));
   section.append(header);
   if (f.warnings?.length) section.append(h("p", { class: "console-notice console-notice--warn" }, h("span", { "aria-hidden": "true" }, "⚠ "), t("review.warnings", { list: f.warnings.join(", ") })));
   if (f.stale) section.append(h("p", { class: "console-notice" }, t("review.file.stale")));
@@ -812,7 +843,8 @@ function renderFileDiff(f, i) {
       rows.append(h("div", { class: `diff__row diff__row--${r.kind === "add" ? "add" : r.kind === "del" ? "del" : "ctx"}` },
         h("span", { class: "diff__num", "aria-hidden": j === 0 ? null : "true" }, j === 0 ? h("span", { class: "sr-only" }, t("review.diff.line")) : null, String(num ?? "")),
         h("span", { class: "diff__sign", "aria-hidden": "true" }, sign),
-        h("code", { class: "diff__code" }, hidden ? h("span", { class: "sr-only" }, hidden) : null, r.text)));
+        h("code", { class: "diff__code" }, hidden ? h("span", { class: "sr-only" }, hidden) : null, r.text,
+          r.text === "" ? h("span", { class: "sr-only" }, t("review.diff.blank")) : null)));
     });
   }
   // Iris S9: no tabindex: lines wrap (console.css), so the region never scrolls and needs no keyboard stop.
@@ -854,7 +886,7 @@ function showReviewBanner(kind, extra = {}) {
     // Kai: not-applicable = GitHub refused the tree/commit itself; the other two reasons are "the site changed".
     message = extra.reason === "not-applicable" ? t("review.conflict.notApplicable") : t("review.conflict", { firstName: name });
     content = [h("p", {}, message), h("div", { class: "cluster" },
-      h("button", { type: "button", class: "btn btn--primary", onclick: redoProposal }, t("review.conflict.redo", { firstName: name })), discard)];
+      redoButton("btn btn--primary", t("review.conflict.redo", { firstName: name }), t("review.conflict.prompt")), discard)];
   } else if (kind === "not_allowed") {
     message = t("review.rejectedPath");
     content = [h("p", {}, message), h("ul", {}, (extra.paths ?? []).map((p) => h("li", {}, h("code", {}, String(p))))), discard];
@@ -919,10 +951,22 @@ async function discardProposal() {
   backToChat(); // already decided (conflict is final): nothing left to discard
 }
 
-function redoProposal() {
+/** Wren: both redo buttons need a connection (aria-disabled offline, kept focusable) and send their own prompt. */
+function redoButton(cls, label, prompt) {
+  return h("button", { type: "button", class: cls, "data-needs-online": "", "aria-disabled": navigator.onLine ? null : "true", onclick: (ev) => {
+    if (isAriaDisabled(/** @type {HTMLElement} */ (ev.currentTarget))) return;
+    redoProposal(prompt);
+  } }, label);
+}
+
+function redoProposal(prompt) {
   const agentId = state.review?.data?.agentId ?? state.agent?.id;
   backToChat();
-  if (agentId && state.agent) sendMessage(t("review.conflict.prompt"));
+  if (agentId && state.agent) {
+    sendMessage(prompt);
+    scrollToEnd(true); // the owner asked for this reply, so show it
+    focusComposer(); // Stop while it streams (Iris S2)
+  }
 }
 
 // ------------------------------------------------------------------ 2.8 confirm sheet → 2.9 result
@@ -936,7 +980,9 @@ function openConfirm() {
   const warned = data.files.filter((f) => f.warnings?.length).length;
   $("confirm-warnings").textContent = warned ? t("confirm.warnings", { n: warned }) : "";
   $("confirm-warnings").hidden = !warned;
-  $("confirm-paths").replaceChildren(...data.files.map((f) => h("li", {}, h("code", {}, f.path), " ", h("span", { class: "console-tag" }, t(FILE_WORD[f.action] ?? "review.file.update")))));
+  $("confirm-paths").replaceChildren(...data.files.map((f) => h("li", {}, h("code", {}, f.path), " ",
+    h("span", { class: "console-tag" }, t(FILE_WORD[f.action] ?? "review.file.update")),
+    f.warnings?.length ? [" ", h("span", { class: "console-tag console-tag--warn" }, t("review.file.warning"))] : null)));
   const btn = /** @type {HTMLButtonElement} */ ($("confirm-approve"));
   btn.textContent = t("confirm.approve", { n });
   btn.removeAttribute("aria-busy");

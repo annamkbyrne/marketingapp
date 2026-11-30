@@ -48,5 +48,13 @@ describe("ProposeInputSchema", () => {
     ["no files", { ...ok, files: [] }],
     ["extra file key", { ...ok, files: [{ ...ok.files[0], mode: "100755" }] }],
     ["bad action", { ...ok, files: [{ ...ok.files[0], action: "rename" }] }],
+    // Rook R3: hidden or bidi characters in the summary (commit message, proposal title)
+    ["RLO in summary", { ...ok, summary: "Add \u202Ea post" }],
+    ["zero-width space in summary", { ...ok, summary: "Add\u200Ba post" }],
+    ["word joiner in summary", { ...ok, summary: "Add\u2060a post" }],
+    ["soft hyphen in summary", { ...ok, summary: "Add a po\u00ADst" }],
+    ["tag characters in summary", { ...ok, summary: "Add a post\u{E0069}\u{E0067}\u{E006E}" }],
   ])("rejects %s", (_n, v) => expect(ProposeInputSchema.safeParse(v).success).toBe(false));
+  it("accepts accents and typographic punctuation in the summary", () =>
+    expect(ProposeInputSchema.safeParse({ ...ok, summary: "Café pricing — “quick” guide" }).success).toBe(true));
 });

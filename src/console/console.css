@@ -67,6 +67,14 @@
 .console-diff .diff__scroll { overflow-x: visible; }
 .console-gap .diff__code { color: var(--color-text-muted); font-style: italic; background: var(--color-surface-sunken); }
 .console-actions { position: sticky; bottom: var(--tabbar-clearance, 0px); z-index: 5; display: grid; gap: var(--space-2); margin-top: var(--space-6); padding: var(--space-3) 0 max(var(--space-3), env(safe-area-inset-bottom)); background: var(--color-bg); border-top: 1px solid var(--color-border-strong); max-height: 40vh; }
+/* Iris finding 1 (WCAG 2.4.11): reserve the sticky bar's height so a focused link or button scrolls fully above it.
+   --console-actions-h is the bar's measured height (console.js); 10rem is the fallback. Not on short viewports,
+   where the bar is static (rule at the end of this file). */
+@media (min-height: 40.0625rem) {
+  html:has(#view-review:not([hidden]) .console-actions) {
+    scroll-padding-bottom: calc(var(--tabbar-clearance, 0px) + var(--console-actions-h, 10rem) + var(--space-4));
+  }
+}
 .console-actions__row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .console-actions__row .btn { flex: 1 1 10rem; min-height: var(--target-min); }
 .console-danger-outline { color: var(--color-danger); border-color: var(--color-danger); border-width: 2px; }

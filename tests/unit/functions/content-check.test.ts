@@ -87,6 +87,14 @@ describe("Rook S6: invisible and bidi characters are flagged", () => {
   it.each([["RLO", "‮"], ["LRI", "⁦"], ["zero-width space", "​"], ["RLM", "‏"], ["BOM", "﻿"]])("%s", (_n, ch) =>
     expect(scanContent(`price ${ch}free`).warnings).toContain("invisible or bidi characters"));
   it("plain text and ordinary accents are not flagged", () => expect(scanContent("Café — “quoted” – fine").warnings).toEqual([]));
+  // Rook R3: tag characters ("ASCII smuggling"), invisible operators, soft hyphen, ALM, MVS
+  it.each([
+    ["tag LATIN SMALL I (U+E0069)", "\u{E0069}"], ["TAG first (U+E0000)", "\u{E0000}"], ["CANCEL TAG (U+E007F)", "\u{E007F}"],
+    ["word joiner (U+2060)", "\u2060"], ["invisible plus (U+2064)", "\u2064"], ["soft hyphen (U+00AD)", "\u00AD"],
+    ["Arabic letter mark (U+061C)", "\u061C"], ["Mongolian vowel separator (U+180E)", "\u180E"],
+  ])("R3: %s", (_n, ch) => expect(scanContent(`price ${ch}free`).warnings).toContain("invisible or bidi characters"));
+  it("R3: neighbours of the ranges are not flagged", () =>
+    expect(scanContent("a\u2065b\u{E0080}c\u00ACd\u{1F600}").warnings).toEqual([]));
 });
 
 describe("read rules (Arlo L1)", () => {
