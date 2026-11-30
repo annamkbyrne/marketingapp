@@ -130,19 +130,31 @@ export async function addUsage(inputTokens: number, outputTokens: number, now = 
 
 export const LOCK_TTL_MS = 70_000;
 
-export async function acquireChatLock(userId: string, nowMs = Date.now()): Promise<boolean> {
-  const key = `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`;
-  const value = { expiresAt: nowMs + LOCK_TTL_MS };
-  if ((await setJSON("locks", key, value, { onlyIfNew: true })).modified) return true;
+const lockKey = (userId: string) => `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`;
+
+/**
+ * Take the per-user chat lock. Returns a random nonce (the holder's proof) or null if someone else holds it.
+ * Rook N4: release deletes only when the stored nonce still matches, so a slow stream whose lock expired and was
+ * taken over can't delete the NEW holder's lock.
+ */
+export async function acquireChatLock(userId: string, nowMs = Date.now()): Promise<string | null> {
+  const key = lockKey(userId);
+  const nonce = randomBytes(16).toString("base64url");
+  const value = { expiresAt: nowMs + LOCK_TTL_MS, nonce };
+  if ((await setJSON("locks", key, value, { onlyIfNew: true })).modified) return nonce;
   const cur = await getJSON<{ expiresAt?: number }>("locks", key);
-  if (!cur) return (await setJSON("locks", key, value, { onlyIfNew: true })).modified;
-  if (typeof cur.value?.expiresAt === "number" && cur.value.expiresAt > nowMs) return false;
+  if (!cur) return (await setJSON("locks", key, value, { onlyIfNew: true })).modified ? nonce : null;
+  if (typeof cur.value?.expiresAt === "number" && cur.value.expiresAt > nowMs) return null;
   // Expired (a crashed instance never released it): take it over only if nobody else did first.
-  return cur.etag ? (await setJSON("locks", key, value, { onlyIfMatch: cur.etag })).modified : false;
+  if (!cur.etag) return null;
+  return (await setJSON("locks", key, value, { onlyIfMatch: cur.etag })).modified ? nonce : null;
 }
 
-export async function releaseChatLock(userId: string): Promise<void> {
-  await deleteKey("locks", `chat/${userId.replace(/[^A-Za-z0-9-]/g, "_").slice(0, 100)}`);
+/** Release only our own lock. (Blobs delete has no condition, so this is read-compare-delete; the window is tiny.) */
+export async function releaseChatLock(userId: string, nonce: string): Promise<void> {
+  const key = lockKey(userId);
+  const cur = await getJSON<{ nonce?: unknown }>("locks", key);
+  if (cur && cur.value?.nonce === nonce) await deleteKey("locks", key);
 }
 
 /** Compare-and-swap update of a proposal. Refuses (modified: false) without an etag rather than write unconditionally. */
