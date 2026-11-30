@@ -143,8 +143,9 @@ Everything a client reads is static. Functions exist only where a secret or a wr
   for = "/*"
   [headers.values]
     # 'wasm-unsafe-eval' lets Pagefind compile its WebAssembly; it does not allow JS eval.
-    # connect-src https://*.supabase.co is the v1 default. TODO(owner) at go-live: pin it to the exact
-    # https://<project-ref>.supabase.co, and add the Supabase custom domain too if one is used (Rook §3.6).
+    # connect-src https://*.supabase.co is the v1 default. TODO(owner) at go-live: pin it to BOTH origins:
+    # the exact https://<project-ref>.supabase.co (always, it is SUPABASE_URL) AND, if one is used, the
+    # Supabase custom domain (SUPABASE_CUSTOM_DOMAIN). Never the custom domain alone (Rook §3.6, docs/03 below).
     # frame-src 'none': no iframes. upgrade-insecure-requests: stray http:// subresources load over https.
     # HSTS has NO includeSubDomains until the owner confirms every subdomain of the custom domain is HTTPS.
     Content-Security-Policy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co; style-src 'self' 'unsafe-inline'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests"
@@ -230,7 +231,7 @@ All functions read env only through `netlify/functions/_lib/config.ts`.
 | No custom domain (v1 default) | `https://<project-ref>.supabase.co` | unset | `https://<project-ref>.supabase.co` |
 | Custom domain | `https://<project-ref>.supabase.co` (unchanged) | the custom domain, e.g. `https://auth.example.com` | `https://<project-ref>.supabase.co` **and** the custom domain |
 
-The earlier "recommended form", with `SUPABASE_URL` set to the custom domain, is **dropped**. `config.ts` now rejects any `SUPABASE_URL` that isn't `https://<ref>.supabase.co` (Atlas, 2026-11-30; Quinn is making the change). Outside test mode there is no exception for a custom domain. A custom-domain `SUPABASE_URL` gets 503 `not_configured` and the log line `config_invalid`.
+The earlier "recommended form", with `SUPABASE_URL` set to the custom domain, is **dropped**. `config.ts` now rejects any `SUPABASE_URL` that isn't `https://<ref>.supabase.co` (Atlas, 2026-11-30; implemented in `_lib/config.ts` `supabaseUrlOk`). Outside test mode there is no exception for a custom domain. A custom-domain `SUPABASE_URL` gets 503 `not_configured` and the log line `config_invalid`.
 
 **What Supabase states** (source: https://supabase.com/docs/guides/platform/custom-domains, page "Updated Nov 25, 2026", read 2026-11-30 by Atlas):
 - The API is served on the custom domain "alongside `<project-ref>.supabase.co`". The project domain "remains active" and "continues to work", and the two can be used "interchangeably".
@@ -240,10 +241,10 @@ The earlier "recommended form", with `SUPABASE_URL` set to the custom domain, is
 
 **Rules that follow:**
 - **`SUPABASE_URL` is the project URL.** The functions call `getUser` on it. `/api/config` gives it to the browser's supabase-js. Pinning it to `*.supabase.co` means one bad paste can't send the owner's bearer token to another host.
-- **`SUPABASE_CUSTOM_DOMAIN` is optional and only widens the issuer check.** The JWT pre-check accepts `iss` equal to `${SUPABASE_URL}/auth/v1` or, when set, `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` (Rook's ruling; Quinn is implementing it; until then the code accepts only the first). The pre-check can only reject; `getUser` is still the real check. It must be an `https://` origin with no path. If it is invalid, it is ignored and `config_invalid` is logged, so only the project issuer is accepted. `/api/config` does not return it in v1, and the browser keeps using `SUPABASE_URL`.
+- **`SUPABASE_CUSTOM_DOMAIN` is optional and only widens the issuer check.** The JWT pre-check accepts `iss` equal to `${SUPABASE_URL}/auth/v1` or, when set, `${SUPABASE_CUSTOM_DOMAIN}/auth/v1` (Rook's ruling; `_lib/http.ts` `tokenPrecheck`). The pre-check can only reject; `getUser` is still the real check. It always runs, under test overrides too (Rook S4). It must be an `https://` origin with no path. If it is invalid, it is ignored and `config_invalid` is logged, so only the project issuer is accepted. `/api/config` does not return it in v1, and the browser keeps using `SUPABASE_URL`.
 - **`connect-src` lists both origins.** It costs nothing (same project), and it covers any call supabase-js or Supabase Auth makes on the custom domain.
 
-**Implied, not stated: the token issuer.** The page doesn't say which `iss` tokens carry once a custom domain is active. One note implies it stays the project issuer `https://<project-ref>.supabase.co/auth/v1`: "MCP servers that use Supabase Auth need `authorizationServer` set explicitly to the project Auth issuer, not the custom domain." The one form accepts either issuer, so the console works whichever is true. That is why the old form was dropped: it would have accepted only the custom-domain issuer and could have rejected real tokens. **Check on the Deploy Preview:** sign in, decode one access token's payload, and record its `iss` here. If tokens carry the project issuer, `SUPABASE_CUSTOM_DOMAIN` is only a harmless extra. A wrong issuer shows up as 401 with log reason `bad_token` on every console call.
+**Implied, not stated: the token issuer.** The page doesn't say which `iss` tokens carry once a custom domain is active. One note implies it stays the project issuer `https://<project-ref>.supabase.co/auth/v1`: "MCP servers that use Supabase Auth need `authorizationServer` set explicitly to the project Auth issuer, not the custom domain." The one form accepts either issuer, so the console works whichever is true. That is why the old form was dropped: it would have accepted only the custom-domain issuer and could have rejected real tokens. **Check on the Deploy Preview:** sign in, decode one access token's payload, and record its `iss` here. If tokens carry the project issuer, `SUPABASE_CUSTOM_DOMAIN` is only a harmless extra. A wrong issuer shows up as 401 with log reason `bad_token_iss` on every console call.
 
 **Tests and local only** (never set on Netlify in any context; ADR 0003 §4 as refined by ADR 0004 §4):
 
