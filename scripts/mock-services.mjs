@@ -278,21 +278,53 @@ const USERS = {
 };
 const PASSWORD = "correct-horse-battery-staple";
 
-const userObject = (token) => {
-  const u = USERS[token];
+// Access tokens are JWT-shaped (header.payload.signature, base64url, HS256 with a local secret) so the
+// functions' token pre-check (_lib/http.ts tokenPrefilter: shape, exp, iss) runs locally too. The literal
+// tokens "test-super-admin" and "test-member" still work for old tests.
+const JWT_SECRET = "mock-local-hs256-secret-not-a-real-key";
+const b64u = (v) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
+const hmac = (data) => crypto.createHmac("sha256", JWT_SECRET).update(data).digest("base64url");
+// iss must equal `${SUPABASE_URL}/auth/v1` as the functions see it (dev:local: http://localhost:8888/supabase).
+const issuer = () => `${(process.env.SUPABASE_URL || `http://localhost:${process.env.PORT || 8888}/supabase`).replace(/\/+$/, "")}/auth/v1`;
+
+function signJwt(key) {
+  const u = USERS[key];
+  const iat = Math.floor(Date.now() / 1000);
+  const head = b64u({ alg: "HS256", typ: "JWT" });
+  const body = b64u({ sub: u.id, email: u.email, iat, exp: iat + 3600, iss: issuer(), aud: "authenticated", role: "authenticated", app_metadata: u.app_metadata });
+  return `${head}.${body}.${hmac(`${head}.${body}`)}`;
+}
+
+/** Returns the USERS key for a literal test token or a valid, unexpired mock JWT; otherwise null. */
+function userKeyFor(token) {
+  if (Object.hasOwn(USERS, token)) return token;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const want = Buffer.from(hmac(`${parts[0]}.${parts[1]}`)), got = Buffer.from(parts[2]);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+    if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) return null;
+    return Object.keys(USERS).find((k) => USERS[k].id === claims.sub) ?? null;
+  } catch { return null; }
+}
+
+const userObject = (key) => {
+  const u = USERS[key];
   const now = "2026-01-01T00:00:00.000Z";
   return { id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: now, phone: "", confirmed_at: now, last_sign_in_at: now,
     app_metadata: u.app_metadata, user_metadata: {}, identities: [], created_at: now, updated_at: now, is_anonymous: false };
 };
-const session = (token) => ({ access_token: token, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `refresh-${token}`, user: userObject(token) });
+const session = (key) => ({ access_token: signJwt(key), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `refresh-${key}`, user: userObject(key) });
 
 async function handleSupabase(req, res, sub, url) {
   const authError = (status, error_code, msg) => json(res, status, { code: status, error_code, msg });
   if (req.method === "GET" && sub === "/auth/v1/user") {
     const token = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "")?.[1];
     if (!token) return authError(401, "no_authorization", "This endpoint requires a Bearer token");
-    if (!Object.hasOwn(USERS, token)) return authError(401, "bad_jwt", "invalid JWT: unable to parse or verify signature");
-    return json(res, 200, userObject(token));
+    const key = userKeyFor(token);
+    if (!key) return authError(401, "bad_jwt", "invalid JWT: unable to parse or verify signature");
+    return json(res, 200, userObject(key));
   }
   if (req.method === "POST" && sub === "/auth/v1/token") {
     const grant = url.searchParams.get("grant_type");

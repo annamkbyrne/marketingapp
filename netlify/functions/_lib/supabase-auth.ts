@@ -71,7 +71,14 @@ export async function requireSuperAdmin(req: Request, opts: RequireSuperAdminOpt
   }
 
   // supabase-js returns network failures, timeouts and 5xx as AuthRetryableFetchError (auth-js 2.119 lib/fetch.js).
-  if (result.error && (result.error as { name?: string }).name === "AuthRetryableFetchError")
+  // A Supabase rate limit (AuthApiError 429) or other 5xx is also "can't verify right now", not "bad session" (Kai, Wave 3).
+  const authErr = result.error as { name?: string; status?: number } | null;
+  if (
+    authErr &&
+    (authErr.name === "AuthRetryableFetchError" ||
+      authErr.status === 429 ||
+      (typeof authErr.status === "number" && authErr.status >= 500))
+  )
     return { ok: false, status: 503, reason: "Could not verify your session." };
   const user = result.data?.user;
   if (result.error || !user) return { ok: false, status: 401, reason: "Your session is not valid. Sign in again." };

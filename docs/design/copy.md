@@ -257,20 +257,21 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | chat.error.generic | Something went wrong and the reply stopped. Try again. |
 | chat.error.declined | {firstName} can't help with that request. Try rewording it. |
 | chat.error.cutoff | The reply was cut off because it got too long. |
-| chat.continue | Ask to continue |
+| chat.continue | Keep going |
+| chat.continue.prompt | Please continue. (sent as the owner's message) |
 | chat.error.budget | The daily limit for AI use has been reached. It resets tomorrow. |
 | chat.error.rateLimit | You're sending messages too fast. Wait a minute and try again. |
+| chat.error.busy | Another reply is still running, maybe in another tab or on another device. Wait for it to finish, then try again. |
+| chat.error.offline | You're offline, so the reply stopped. Connect and try again. |
+| chat.retryIn | You can try again in {n} seconds. |
 | chat.offline | You're offline. Your draft is kept. Connect to send it. |
 | chat.handoff.title | This is taking a while |
-| chat.handoff.body | {firstName} has done part of the work and saved it. Keep going in the background and we'll show you when it's ready. |
-| chat.handoff.continue | Keep going in the background |
-| chat.handoff.announce | {firstName} needs more time. You can keep going in the background. |
-| job.running | {firstName} is working in the background. You can leave this page open or come back. |
-| job.done | {firstName} finished. |
-| job.paused | {firstName} paused after a long run. Your work is saved. |
-| job.continue | Continue |
-| job.error | The background job stopped. Your work so far is saved. |
-| job.offline | You're offline. The job keeps running. We'll check again when you're back. |
+| chat.handoff.body | {firstName} did part of the work. Anything already proposed is saved. Choose Keep going and {firstName} carries on in this chat. |
+| chat.handoff.continue | Keep going |
+| chat.handoff.announce | {firstName} needs more time. You can keep going. |
+| chat.handoff.prompt | Please continue where you left off. (sent hidden; not shown as a message) |
+
+Wave 3: the `job.*` strings (running, done, paused, continue, error, offline) are removed. v1 has no background jobs (ADR 0003 section 6); "Keep going" continues in the same chat. Bring them back only with the job feature.
 
 ## Agent Console: proposal, review, approve
 
@@ -286,14 +287,16 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | proposal.viewCommit | View commit on GitHub |
 | review.title | Review {n} changes |
 | review.from | From {firstName}, {time} |
-| review.file.new | New |
-| review.file.changed | Changed |
-| review.file.deleted | Deleted |
+| review.file.create | New |
+| review.file.update | Changed |
+| review.file.delete | Deleted |
+| review.file.stale | This file changed on the site after it was proposed. |
+| review.file.warning | Check this file |
 | review.file.counts | {a} added, {r} removed |
 | review.diff.added | added (hidden text) |
 | review.diff.removed | removed (hidden text) |
 | review.diff.unchanged | unchanged (hidden text) |
-| review.diff.gap | {n} unchanged lines |
+| review.diff.gap | ... {n} unchanged lines |
 | review.expand | Show all {n} changed lines |
 | review.skipToActions | Skip to Send back and Approve |
 | review.approve | Approve... |
@@ -304,6 +307,11 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | review.discard | Discard this proposal |
 | review.loading | Loading the changes... |
 | review.error | Couldn't load the changes. Try again. |
+| review.error.offline | You're offline. Connect to load the changes. |
+| review.stale | The site changed since this was proposed, so approving may not work. Ask {firstName} to redo it. |
+| review.warnings | Check this file before you approve. It has HTML the site doesn't normally need: {list}. If you didn't expect that, send it back. |
+| review.conflict.prompt | The site changed after your proposal, so it can't be published. Please read the current files again and propose the change again. (sent as the owner's message) |
+| review.committing | This proposal is being published right now. |
 | review.empty | This proposal has no changes. |
 | review.offline | You're offline. Approving and sending back need a connection. |
 | review.conflict | The site changed after this was proposed. Ask {firstName} to redo it. |
@@ -317,7 +325,9 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | confirm.cancel | Cancel |
 | confirm.approve | Approve and commit {n} files (singular: Approve and commit 1 file) |
 | confirm.approving | Committing... |
-| confirm.error.network | Couldn't reach the server. Nothing was published unless you see "Committed". Try again. |
+| confirm.offline | You're offline. Approving needs a connection. |
+| confirm.warnings | {n} files have warnings. Check them before you approve. (singular: 1 file has a warning. Check it before you approve.) |
+| confirm.error.network | Couldn't reach the server. Try again. If it was already published, we'll show that instead. |
 | confirm.error.generic | Something went wrong and nothing was published. Try again. |
 | result.title | Committed {n} files (singular: Committed 1 file) |
 | result.body | Deploying now. The site updates in about a minute. |
@@ -332,10 +342,19 @@ Keys: `how.title`, `how.intro`, `how.s1.title`, `how.s1.body` ... `how.s5.body`,
 | Key | String |
 |---|---|
 | session.expired.title | Please sign in again |
-| session.expired.body | Your session ended. Your proposal is saved. |
+| session.expired.body | Your session ended. Sign in to carry on. |
+| session.expired.body.proposal | Your session ended. Your proposal is saved. |
 | session.expired.signin | Sign in |
-| session.expired.lost | Your proposal is saved. Sign in, then open it from the list. |
-| session.expired.lostNoList | Your proposal is saved. Sign in, then ask the agent to show it again. |
+
+Wave 3: `session.expired.lost` and `lostNoList` are removed. v1 has no pending-proposals list, and the old line "Sign in, then ask the agent to show it again" promised something not verified. Use `.body.proposal` only when a proposal is open or in the chat; otherwise `.body`.
+
+## Agent Console: console-wide
+
+| Key | String |
+|---|---|
+| console.offline | You're offline. Chats and approvals need a connection. |
+
+The console uses this instead of `offline.banner` ("Saved items still open"): nothing in the console is saved for offline.
 
 ## Hero copy (Home page)
 

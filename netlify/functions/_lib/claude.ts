@@ -90,6 +90,14 @@ export function toSafeError(err: unknown): SafeError {
     return { status: 502, userMessage: "The AI service had a problem. Try again.", requestId, retryable: true };
   if (err instanceof Anthropic.APIConnectionError) // includes APIConnectionTimeoutError
     return { status: 504, userMessage: "Couldn't reach the AI service. Try again.", retryable: true };
+  // An `error` event AFTER the HTTP 200 becomes a plain APIError with status undefined and only `type` set
+  // (sdk core/streaming.js: new APIError(undefined, body, undefined, headers, type)). Map by type (Kai, Wave 3).
+  if (err instanceof Anthropic.APIError && err.status === undefined) {
+    if (err.type === "overloaded_error" || err.type === "api_error")
+      return { status: 502, userMessage: "The AI service is overloaded or had a problem. Try again in a moment.", requestId, retryable: true };
+    if (err.type === "rate_limit_error")
+      return { status: 429, userMessage: "The AI service is busy or today's limit is reached. Try again later.", requestId, retryable: true };
+  }
   return { status: 500, userMessage: "Something went wrong. Try again.", retryable: false };
 }
 

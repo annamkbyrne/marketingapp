@@ -223,27 +223,24 @@ Layout: top bar (Back "Agents", then agent first name and model), message list, 
 | Case | Inline message | Actions |
 |---|---|---|
 | Stream error (`error` event or dropped connection) | `[chat.error.generic]` | "Try again" (resends the last message), keep the partial text above it |
-| Agent declined | `[chat.error.declined]` | Edit message |
-| Reply cut off (max tokens) | `[chat.error.cutoff]` | "Ask to continue" (sends "Please continue.") |
+| Agent declined | `[chat.error.declined]` | None; the composer is next, the owner rewords. (Shipped; the "Edit message" button is dropped) |
+| Another reply running (429 `busy`) | `[chat.error.busy]` | "Try again" |
+| Offline during a reply | `[chat.error.offline]` (Wave 3), partial text kept | "Try again" |
+| Reply cut off (max tokens) | `[chat.error.cutoff]` | "Keep going" (`[chat.continue]`; sends "Please continue.") |
 | Daily budget reached (429) | `[chat.error.budget]` | None (text explains it resets tomorrow) |
 | Rate limited | `[chat.error.rateLimit]` | Retry after 1 minute (button disabled with a countdown as text, updated every 10 s, not announced each time) |
 | Session expired (401) | See 2.12 | |
 | Offline | Composer disabled, banner, `[chat.offline]`; the typed draft is kept in memory | Re-enabled on `online` |
 
-**Deadline hand-off (about 45 s)**
-- The server sends a `handoff` event. UI shows an inline status block, not an error: `[chat.handoff.title]` and `[chat.handoff.body]` with the work saved so far, and a primary button `[chat.handoff.continue]` ("Keep going in the background"). Tap starts a job (`POST /api/agent-job`) and swaps the block for a progress block (2.4a).
+**Deadline hand-off (about 45 s, or the turn cap). Updated Wave 3 for ADR 0003 §6: no background jobs in v1.**
+- The server sends a `handoff` event. UI shows an inline status block, not an error: `[chat.handoff.title]` and `[chat.handoff.body]` (anything already proposed is saved), and a primary button `[chat.handoff.continue]` ("Keep going").
+- Tap "Keep going": the block is removed, the chat sends a hidden "Please continue where you left off." (`[chat.handoff.prompt]`, no user bubble) and the agent carries on **in the same chat** with the typing indicator again. It is a normal reply, so Stop, errors, a new proposal card and another hand-off all work the same way. There is no progress block, no polling and no job state.
 - The block is announced once via `#live-status`: `[chat.handoff.announce]`.
-- Not tapped: the block stays; nothing is lost. If the user leaves the view, the conversation up to the hand-off is kept in memory for this tab only.
+- Not tapped: the block stays; nothing is lost. The owner may also type a message instead. The conversation is kept in memory for this tab only (a reload clears it; see 2.12).
+- Offline: "Keep going" should be disabled with the offline text; if the request fails, the normal "Try again" error shows and retries the same continue message.
+- "Keep going" is also the label for the cut-off case (`[chat.continue]`), so the owner learns one word for "carry on".
 
-**2.4a Background job progress**
-
-| State | Display |
-|---|---|
-| queued / running | Block with `[job.running]`, progress text lines appended ("Read 12 files"), updated at most every 5 s; a "Stop" is not offered in wave 1 (jobs end by themselves); the polling interval is 2 to 3 s, backing off to 10 s |
-| done | `[job.done]`; if a proposal exists, the proposal card appears (2.5); focus stays where the user is; status announces `[job.done]` |
-| paused (13 min deadline) | `[job.paused]` and button `[job.continue]` |
-| error | `[job.error]` and button "Try again" |
-| offline while running | `[job.offline]`: the job keeps running on the server; polling resumes on `online` |
+**One reply at a time.** The server allows one stream per user. If a second starts (another tab or device), the chat shows `[chat.error.busy]` with "Try again" (inline, not an alert-only toast).
 
 **Chat states**
 
@@ -293,7 +290,11 @@ Screen reader: file list announces "3 files". Each diff section is reachable by 
 | Empty | Proposal has no changes (should not happen): `[review.empty]` and Back |
 | Loading | Skeleton of file list and 2 diff blocks, `aria-busy`, status `[review.loading]` |
 | Error | `[review.error]` and "Try again" |
-| Offline | Loaded diff stays readable; Approve and Send back disabled with `[review.offline]` shown right above them as text; reconnect enables them |
+| Offline | Loaded diff stays readable; Approve and Send back disabled with `[review.offline]` shown right above them as text; reconnect enables them. If the load itself failed while offline, the error says so (`[review.error.offline]`) |
+
+Warnings and stale files (Wave 3, shipped):
+- **Risky HTML** (server `warnings`, for example `<iframe>`, `<style>`, an inline event handler): a notice with a "!" icon and the word, `[review.warnings]`, at the top of that file's diff. Warnings never block Approve, but the owner must see them. Also repeated in the confirm sheet (`[confirm.warnings]`) and as a "Check this file" tag in the file list, so a warning in file 3 is not missed.
+- **Stale file** (the site file changed after the proposal): top notice `[review.stale]` plus a per-file `[review.file.stale]`. Approve stays available (the server decides), and the notice offers `[review.conflict.redo]`.
 
 Edge states that replace the bottom bar (and show a message at the top of the view, role alert on arrival):
 
@@ -327,7 +328,7 @@ Tap `[review.approve]` opens one `<dialog>` (modal). HIG: a Done-style action is
 | Body | `[confirm.body]` ("{N} files will be committed to the site on GitHub. The site redeploys in about a minute. You can roll back from Netlify.") plus a list of the paths and their status words |
 | Buttons | `[confirm.cancel]` ("Cancel") and `[confirm.approve]` ("Approve and commit {N} files") |
 | Focus | On open: the title (tabindex -1); Tab order: list, Cancel, Approve. Cancel is first in DOM; Approve is never the default focus and Enter on the dialog does nothing |
-| Close | Cancel, Close icon button, Escape: focus returns to `[review.approve]` |
+| Close | Cancel or Escape: focus returns to `[review.approve]`. (Shipped without a separate Close icon: Cancel is the visible close, so it is accepted.) While "Committing..." is showing, Escape and Cancel do nothing |
 | Layout | Full-width bottom sheet on phones, medium height, content scrolls if the path list is long; at 200% text it grows to full height; buttons stack (Approve on the bottom, Cancel above) and stay visible (sticky footer inside the dialog) |
 
 Approve tap:
@@ -340,7 +341,7 @@ Approve tap:
 | E-rejected path | As 2.6 | alert |
 | E-already | As 2.6 | status |
 | E-session | Dialog closes; 2.12 | alert |
-| E-network | Dialog stays open, inline `[confirm.error.network]`, "Approve and commit {N} files" re-enabled. The server treats a repeated approve as idempotent (409 already approved): UI then shows 2.9 | alert |
+| E-network | Dialog stays open, inline `[confirm.error.network]`, "Approve and commit {N} files" re-enabled. The server treats a repeated approve as idempotent (409 already approved): UI then shows 2.9. The message must say that trying again is safe | alert |
 | E-other | Inline `[confirm.error.generic]`; buttons re-enabled | alert |
 | Offline | Approve disabled in the sheet with `[review.offline]`; Cancel works | |
 
@@ -365,7 +366,7 @@ Replaces the review view in place (same history entry). h1 `[result.title]` ("Co
 
 ### 2.10 Sign out
 
-Button in the agent list (and chat top bar menu). Tap: immediate, no confirmation (low stakes, reversible). Shows `[signout.done]` on the sign-in panel. If there is an unsent draft or a running chat stream, abort and discard silently (the draft is in memory only). Pending proposals remain on the server.
+Button in the agent list (and chat top bar menu). Tap: immediate, no confirmation (low stakes, reversible). Shows `[signout.done]` on the sign-in panel. If there is an unsent draft or a running chat stream, abort and discard silently (the draft is in memory only). Pending proposals remain on the server (in v1 they are reachable again only by asking the agent; see section 5).
 
 ### 2.11 Console offline (whole)
 
@@ -380,7 +381,9 @@ Any `/api/*` response of 401 or a Supabase refresh failure:
 | 1 | Current view stays visible but inert; an overlay panel (a `<dialog>`, modal) shows `[session.expired.title]` and `[session.expired.body]` with button `[session.expired.signin]`. This is the only sheet open; any other sheet is closed first |
 | 2 | Alert announced: `[session.expired.title]`; focus to the dialog heading |
 | 3 | Tap `[session.expired.signin]`: panel 2.1 with the email pre-filled if known; after success, return to the same view (chat with draft, or review of the same proposal). The proposal and job are on the server, so nothing is lost; the chat transcript in memory is kept as long as the tab is not reloaded |
-| E | Not recoverable (reload happened): `[session.expired.lost]` ("Your proposal is saved. Open it from the list below") and the agent list shows pending proposals section (Quinn: `GET /api/proposals?status=pending`; if not built in wave 1, show `[session.expired.lostNoList]`) |
+| E | Not recoverable (reload happened): the in-memory chat and proposal cards are gone. **v1 ships no pending-proposals list** (Wave 3 decision), so the dialog body is `[session.expired.body.proposal]` only when a proposal is open or in this chat; otherwise `[session.expired.body]` (no promise about a proposal). A saved proposal can be reopened only by asking the agent (see section 5 for the follow-up) |
+
+The dialog body must be true: "Your proposal is saved" shows only when the owner was reviewing a proposal or the chat had a proposal card.
 
 ### 2.13 Conflict, rejected, already approved: summary
 
@@ -409,6 +412,20 @@ Any `/api/*` response of 401 or a Supabase refresh failure:
 - Accessible authentication 3.3.8: paste and password managers allowed, no puzzles; Google sign-in is an alternative that needs no typing.
 - Please review: 2.6 (diff), 2.8 (confirm), 2.12 (expired dialog), and the install sheet.
 
-## 4. Prototype / walkthrough plan
+## 4. Wave 3 review: shipped behavior accepted
+
+| Area | Shipped | Verdict |
+|---|---|---|
+| Hand-off | "Keep going" continues in the same chat, no job | Accepted; replaces 2.4a (removed) |
+| Console offline banner | Reuses "Saved items still open." | Change to `[console.offline]`: nothing in the console is saved offline |
+| Confirm sheet | Cancel then "Approve and commit N files"; focus on title; Enter does not approve | Matches 2.8 |
+| Review focus | Heading, never Approve | Matches 2.6 |
+| Reject, Discard | "Sent back" for both | Accepted |
+
+## 5. Pending proposals after a reload (v1 gap and follow-up)
+
+v1 has no list of pending proposals. After a reload, the chat and its proposal cards are gone, and the proposal stays saved on the server. The owner can reopen it only by asking the agent, which is a dead end if the agent cannot look it up. That is acceptable for v1 (single owner, proposals are reviewed within minutes, nothing is lost or published by accident, and the confirm step is unaffected) only if the copy never overpromises. Minimal follow-up for the next release: a "Waiting for your review" section at the top of the agent list, filled from the pending-proposals endpoint (`GET /api/proposals?status=pending`; not verified to exist), one row per proposal reusing the proposal card (agent first name, summary, file count, "Review changes") and the existing review view, which already loads by proposal id. Empty: the section is not shown. Error: the section shows `[common.tryAgain]` and the agent list still works. Offline: the section is hidden.
+
+## 6. Prototype / walkthrough plan
 
 Before polish, a 10-minute paper walkthrough on a phone with Remy's first build, three tasks: (1) "Find a training and save the worksheet offline", (2) "Install the app on your iPhone", (3) "Ask Wren's colleague to draft a post and publish it". Count taps: target is 3 taps or fewer to open a library item from Home, 2 taps from the agent list to a first message, 2 taps from a proposal card to the confirm sheet.
