@@ -33,9 +33,9 @@ Stop at the first failure. POST endpoints run the method and Origin checks first
 | Step | Check | Failure |
 |---|---|---|
 | 1 | POST only: `Origin` present and equal to `new URL(req.url).origin`; if `Sec-Fetch-Site` is present it must be `same-origin` | 403 `bad_origin` |
-| 2 | `SUPABASE_URL` and `SUPABASE_ANON_KEY` present and valid (`https://<ref>.supabase.co`, or exactly `SUPABASE_CUSTOM_DOMAIN`) | 503 `not_configured` |
+| 2 | `SUPABASE_URL` and `SUPABASE_ANON_KEY` present, and `SUPABASE_URL` is the project URL `https://<ref>.supabase.co` (never a custom domain; loopback http only under test overrides). Otherwise log `config_invalid` | 503 `not_configured` |
 | 3 | `Authorization` header present | 401 `unauthorized` |
-| 4 | Pre-filter (can only reject): `Bearer <a>.<b>.<c>` (base64url parts, ≤ 4,103 chars); unverified payload has `exp` in the future and `iss` equal to `SUPABASE_URL + "/auth/v1"` or, when `SUPABASE_CUSTOM_DOMAIN` is set, `SUPABASE_CUSTOM_DOMAIN + "/auth/v1"` (Rook, Wave 3; see docs/03 "Supabase custom domain"). Nothing from the payload is used afterwards. Skipped only when test overrides are allowed (ADR 0004 §4), because the local mock issues plain tokens | 401 `unauthorized` |
+| 4 | Pre-filter (can only reject): `Bearer <a>.<b>.<c>` (base64url parts, ≤ 4,103 chars); unverified payload has `exp` in the future and `iss` equal to `SUPABASE_URL + "/auth/v1"` or, when `SUPABASE_CUSTOM_DOMAIN` is set, `SUPABASE_CUSTOM_DOMAIN + "/auth/v1"` (Rook, Wave 3; see docs/03 "Supabase custom domain"). Nothing from the payload is used afterwards. It **always runs**, test overrides included, because the local mock issues JWT-shaped tokens with the right `iss` (Rook S4). Log reason `bad_token` for shape or `exp` failures, `bad_token_iss` for an issuer mismatch | 401 `unauthorized` |
 | 5 | `supabase.auth.getUser(token)` with a 5 s timeout returns a user with no error | 401 `unauthorized`, or 503 `auth_unavailable` (network error, timeout, 5xx / `AuthRetryableFetchError`) |
 | 6 | `user.app_metadata?.role === "super_admin"` (never `user_metadata`) | 403 `forbidden` |
 | 7 | If `CONSOLE_OWNER_IDS` is set, `user.id` is in it | 403 `forbidden` |
@@ -331,9 +331,9 @@ All through `_lib/config.ts`. Set in the Netlify UI, Functions scope.
 
 | Name | Endpoints | Secret | Notes |
 |---|---|---|---|
-| `SUPABASE_URL` | config, all super_admin; returned to the browser by `/api/config` | no | The Supabase origin both sides call: the project URL, or the custom domain when one is used. Must be `https://<ref>.supabase.co` or exactly `SUPABASE_CUSTOM_DOMAIN`; else 503 |
+| `SUPABASE_URL` | config, all super_admin; returned to the browser by `/api/config` | no | Always the project URL `https://<ref>.supabase.co`, with or without a custom domain. Both the functions (`getUser`) and the browser (via `/api/config`) call it. Anything else → 503 `not_configured`, log `config_invalid` |
 | `SUPABASE_ANON_KEY` | config, all super_admin | no (public by design) | |
-| `SUPABASE_CUSTOM_DOMAIN` | same | no | Optional, https origin only. Permits a matching non-`*.supabase.co` `SUPABASE_URL` and adds `<it>/auth/v1` as an accepted `iss`. Full rules in docs/03 "Supabase custom domain" |
+| `SUPABASE_CUSTOM_DOMAIN` | same | no | Optional, https origin only (no path, no credentials). Its only effect: it adds `<it>/auth/v1` as a second accepted `iss`. Never called, never returned by `/api/config`. Invalid → ignored, `config_invalid` logged, only the project issuer accepted. Full rules in docs/03 "Supabase custom domain" |
 | `CONSOLE_OWNER_IDS` | all super_admin | no | Optional comma-separated Supabase user ids; defence in depth on top of the role |
 | `ANTHROPIC_API_KEY` | agent-chat | **yes** | |
 | `GITHUB_TOKEN` | agent-chat, proposal-get, approve | **yes** | Fine-grained, Contents read/write, this repo only |
