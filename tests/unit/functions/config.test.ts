@@ -105,6 +105,25 @@ describe("GET /api/config", () => {
   });
 });
 
+describe("Atlas: a custom domain in SUPABASE_URL fails closed at the handler, not only in getConfig", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it("SUPABASE_URL=https://auth.example.com (+ matching SUPABASE_CUSTOM_DOMAIN) → a super_admin endpoint answers 503 not_configured, no upstream calls", async () => {
+    const logs = captureLogs();
+    resetBlobs();
+    const fakes = installFakes();
+    setTestEnv({ SUPABASE_URL: "https://auth.example.com", SUPABASE_CUSTOM_DOMAIN: "https://auth.example.com" });
+    const id = "p_AAAAAAAAAAAAAAAAAAAAAA";
+    const res = await approveHandler(req(`/api/proposals/${id}/approve`, { method: "POST" }), ctx({ id }));
+    assertSecureHeaders(res);
+    expect(res.status).toBe(503);
+    expect((await res.json()).error.code).toBe("not_configured");
+    expect(fakes.calls.supabase).toBe(0);
+    expect(fakes.calls.github).toHaveLength(0);
+    expect(logs.join("\n")).toContain("must be the project URL");
+  });
+});
+
 describe("Rook T20: a non-production deploy can never commit to the production branch", () => {
   let logs: string[];
   beforeEach(() => { logs = captureLogs(); });

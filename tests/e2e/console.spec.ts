@@ -136,7 +136,8 @@ test.describe("owner", () => {
     // Unchanged context lines carry no "Added" or "Removed" word, only the hidden "Unchanged:" (Iris S9).
     const ctxRow = page.locator(".diff__row--ctx").first();
     await expect(ctxRow).not.toContainText(/Added|Removed/);
-    await expect(ctxRow.locator(".diff__code .sr-only")).toHaveText("Unchanged:");
+    // Quinn (Iris note): a blank context line reads "Unchanged: blank line".
+    await expect(ctxRow.locator(".diff__code .sr-only")).toHaveText(/^Unchanged:( blank line)?$/);
   });
 
   test("a changed line shows both the + and the − marker with Added and Removed text (diff served with a replaced line)", async ({ page }) => {

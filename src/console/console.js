@@ -843,8 +843,8 @@ function renderFileDiff(f, i) {
       rows.append(h("div", { class: `diff__row diff__row--${r.kind === "add" ? "add" : r.kind === "del" ? "del" : "ctx"}` },
         h("span", { class: "diff__num", "aria-hidden": j === 0 ? null : "true" }, j === 0 ? h("span", { class: "sr-only" }, t("review.diff.line")) : null, String(num ?? "")),
         h("span", { class: "diff__sign", "aria-hidden": "true" }, sign),
-        h("code", { class: "diff__code" }, hidden ? h("span", { class: "sr-only" }, hidden) : null, r.text,
-          r.text === "" ? h("span", { class: "sr-only" }, t("review.diff.blank")) : null)));
+        // Iris: an empty line reads "Unchanged: blank line" (one hidden span, so it is one phrase).
+        h("code", { class: "diff__code" }, h("span", { class: "sr-only" }, r.text === "" ? `${hidden}${t("review.diff.blank")}` : hidden), r.text)));
     });
   }
   // Iris S9: no tabindex: lines wrap (console.css), so the region never scrolls and needs no keyboard stop.
