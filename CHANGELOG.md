@@ -21,12 +21,17 @@ First build of The Solo Journal. No version has been released yet.
 - Project README with the repo layout, local development, tests and deploy steps.
 - Decision records for the static front end with Netlify Functions (ADR 0001), Supabase Auth for the console (ADR 0002), the v1 build decisions (ADR 0003) and the Wave 3 console decisions (ADR 0004).
 - Owner guides: a go-live checklist, Deploy Preview checks, and the optional `SUPABASE_CUSTOM_DOMAIN` and `CONSOLE_OWNER_IDS` variables.
-- Owner guide notes on what to do when a reply shows **Keep going**, and when a proposal stays on **Committing…**.
+- Owner guide notes on what to do when a reply shows **Keep going**, and when a proposal stays on **Publishing...**.
 
 ### Changed
 
 - Agents can propose changes only to library items: blogs, articles, trainings and resources in `content/`. They can no longer propose changes to the owner guides, the site code or the settings.
 - A long chat reply stops at a safe point and shows a **Keep going** card. Select it to continue in the same chat. Background jobs are deferred.
+- Owner guides: `SUPABASE_URL` is the Project URL by default. A new optional section in the Supabase setup guide covers a Supabase custom domain, in a recommended setup and a fallback setup. The Content Security Policy step now says to allow the custom domain too.
+
+### Fixed
+
+- Owner guides: the approve steps and the proposal status now use the console's own labels (**Approve...**, **Approve and commit N files**, **Publishing...**).
 
 ### Security
 

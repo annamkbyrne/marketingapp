@@ -54,7 +54,7 @@ Screens change over time. If a button name differs, look for the closest match i
 9. Open **Authentication**, then **Sign In / Providers**. Turn off **Allow new users to sign up**.
 10. Open **Authentication**, then **URL Configuration**. Set **Site URL** to your Netlify site address.
 11. Add `https://your-site.netlify.app/agents/` under **Redirect URLs**, using your own site address.
-12. Optional. If you use a Supabase custom domain, add `SUPABASE_CUSTOM_DOMAIN` in Netlify, with that `https://` address. Leave it out otherwise.
+12. Optional. Only if you use a Supabase custom domain, follow the custom domain section of the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). Otherwise, leave `SUPABASE_CUSTOM_DOMAIN` out.
 13. Optional. To limit the console to your own user, add `CONSOLE_OWNER_IDS` in Netlify, with your Supabase user ID. Leave it out otherwise.
 
 The full steps, including Google sign-in and the user ID, are in the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md).
@@ -99,9 +99,9 @@ Before you deploy the live site, finish the go-live checklist in the [deploy and
 2. Sign in with your owner email and password, or with Google if you set it up.
 3. Check that the list of agents appears.
 4. Select an agent and send it the message "hello". You should get a reply.
-5. When an agent proposes a change, read the diff. Select **Approve** only if you want the change. Approve commits it to GitHub, and the site updates in about a minute.
+5. When an agent proposes a change, read the diff. Select **Approve...** only if you want the change, then **Approve and commit 1 file** (or the number of files shown). Approve commits it to GitHub, and the site updates in about a minute.
 6. If a reply stops and a **Keep going** card appears, select **Keep going**. The reply continues in the same chat.
-7. If a proposal stays on **Committing…** for a long time, reload the page. Then open the repo on GitHub and look through the recent commits on `main`. A commit that ends with `(approved in Agent Console)` means the change went through. If you find no such commit, go back to the agent and ask it to propose the change again.
+7. If a proposal stays on **Publishing...** for a long time, reload the page. Then open the repo on GitHub and look through the recent commits on `main`. A commit that ends with `(approved in Agent Console)` means the change went through. If you find no such commit, go back to the agent and ask it to propose the change again.
 
 Agents can change only library items: blogs, articles, trainings and resources. They cannot change the site's code, its settings or these guides.
 

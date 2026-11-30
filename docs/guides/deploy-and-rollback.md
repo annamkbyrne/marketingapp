@@ -64,10 +64,10 @@ For each variable:
 | `GITHUB_TOKEN` | Yes | The token from Part 4 |
 | `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
-| `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. See [Supabase setup](supabase-setup.md), Part 2. |
+| `SUPABASE_URL` | No (public) | Supabase Project URL, `https://<project-ref>.supabase.co`. Use this unless you have a Supabase custom domain. If you do, use the custom domain instead. See [Supabase setup](supabase-setup.md), Part 2 and [Optional: custom domain](supabase-setup.md#optional-custom-domain-for-supabase). |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase anon (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. The most Claude tokens the console may use in one UTC day. Leave it out to use `2000000`. |
-| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Set it only if you use a Supabase custom domain, as the `https://` address. Leave it out otherwise. |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. With a custom domain, set it to the `https://` address of that domain. In the recommended setup, `SUPABASE_URL` is the same address. In the fallback setup, `SUPABASE_URL` stays the Project URL. See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). |
 | `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. Find your ID in [Supabase setup](supabase-setup.md), under "Optional: your user ID for CONSOLE_OWNER_IDS". |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
@@ -113,8 +113,8 @@ Use a key for this site only. Do not reuse a key from another project.
 Do this before the live deploy in Part 6. Do the steps in order.
 
 1. Check the variables in Part 3. Each one has the **Functions** scope only. Check that none of `ALLOW_TEST_OVERRIDES`, `ANTHROPIC_BASE_URL` or `GITHUB_API_URL` is set.
-2. If you use a Supabase custom domain, check that `SUPABASE_CUSTOM_DOMAIN` is set to that `https://` address. If you do not use one, check that it is not set.
-3. Ask Claude Code to pin the Content Security Policy to your Supabase project. It should change `connect-src` in `netlify.toml` from `https://*.supabase.co` to your exact project address, `https://<project-ref>.supabase.co`. If you use a custom domain, ask for that address too. The change goes in a pull request, so it gets a Deploy Preview.
+2. If you do not use a Supabase custom domain, check that `SUPABASE_CUSTOM_DOMAIN` is not set. If you do, check it and `SUPABASE_URL` against [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase).
+3. Ask Claude Code to pin the Content Security Policy to your Supabase project. It should change `connect-src` in `netlify.toml` from `https://*.supabase.co` to your exact project address, `https://<project-ref>.supabase.co`. If you use a custom domain, ask for that address to be added too. Both must be in the list. The change goes in a pull request, so it gets a Deploy Preview.
 4. Do not edit `netlify.toml` in the Agent Console. Changes to it need a reviewed commit and security sign-off.
 5. Run the [Deploy Preview checks](deploy-preview-checks.md) on that pull request's Deploy Preview. Do not merge if a check fails.
 6. Merge the pull request only after every check passes. The merge starts the live deploy.
@@ -152,8 +152,8 @@ If a check fails, go to Part 9 (roll back) first, then find the cause.
 ## Part 8: Approve a change and check the deploy
 
 1. In `/agents/`, open a proposal and read the diff.
-2. Select **Approve**. Read the message that opens, then confirm.
-3. Wait for the message that says the commit is made. If the proposal stays on **Committing…**, see Troubleshooting below.
+2. Select **Approve...**. Read the message that opens. Then select **Approve and commit 1 file** (or the number of files shown).
+3. Wait for the message **Committed 1 file. Deploying now.** (or **Committed** and the number of files, for more than one). If the proposal stays on **Publishing...**, see Troubleshooting below.
 4. In Netlify, open **Deploys**. A new deploy starts. Wait for **Published**. This takes about a minute.
 5. Run the checks in Part 7 for the changed page.
 
@@ -201,14 +201,15 @@ A build hook is a secret URL that starts a deploy when someone opens it. Use one
 | What you see | What to check |
 |---|---|
 | The build says a command failed | Open the log. Check the build command is `npm run build` and the publish directory is `dist`. |
-| The console says "not configured" | A variable is missing or has the wrong scope. Check Part 3. Deploy again. |
+| The console says "not configured" | A variable is missing or has the wrong scope. Check Part 3. With a Supabase custom domain, `SUPABASE_URL` and `SUPABASE_CUSTOM_DOMAIN` must match (recommended setup). See [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). Deploy again. |
+| Every console call fails after you set a Supabase custom domain | Switch to the fallback setup in [Supabase setup](supabase-setup.md#optional-custom-domain-for-supabase). Deploy again. |
 | The chat says the key was rejected | Check `ANTHROPIC_API_KEY`. Check the key is not deleted and the spend limit is not reached. |
 | The chat says the budget is used up | Wait until the next UTC day. Or raise `DAILY_TOKEN_BUDGET`, then deploy. |
 | Approve says the site changed | Someone changed `main` after the proposal. Ask the agent to propose the change again. |
 | Approve says the GitHub token is not allowed | Check the token's repo access and its **Contents: Read and write** permission. Check it has not expired. |
 | The site shows an old version | Check the **Deploys** page. Make sure the latest deploy is **Published**. Then hard-refresh the page. |
 | The reply stops and a **Keep going** card appears | Select **Keep going**. The reply continues in the same chat. Each continuation uses part of the daily token budget. |
-| A proposal stays on **Committing…** | Reload the page. Open the repo on GitHub, then its recent commits on `main`. A commit that ends with `(approved in Agent Console)` means the change went through. Check **Deploys** in Netlify. If there is no such commit, ask the agent to propose the change again. |
+| A proposal stays on **Publishing...** | Reload the page. Open the repo on GitHub, then its recent commits on `main`. A commit whose message ends with `(approved in Agent Console)` means the change went through. Check **Deploys** in Netlify. If there is no such commit, ask the agent to propose the change again. |
 
 ## Related guides
 

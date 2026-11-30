@@ -11,7 +11,7 @@ Owner: netlify-engineer (Nico). Run The Solo Journal on your machine with fake C
 
 Flags and variables:
 - `npm run dev:local -- --no-build` serves the last `dist/` without rebuilding.
-- `PORT` (default 8888) and `MOCK_PORT` (default 9999) change the ports.
+- `PORT` (default 8888) and `MOCK_PORT` (default 9999) change the ports, for example `PORT=8898 MOCK_PORT=9998 npm run dev:local`. `dev:local`, `npm run serve:local`, `npm run mocks` and `startMockServices()` all read them, and `dev:local` rebuilds every URL in the table below from them (`SUPABASE_URL` and the JWT issuer follow `PORT`). The e2e tests use the same two variables, so they can run beside a normal `dev:local`.
 - `npm run mocks` and `npm run serve:local` start each half alone.
 - Restart after you change a function: functions are bundled once at startup.
 - `npm run dev` (Astro dev server) still works for pure front-end work. It has no functions.
@@ -62,7 +62,7 @@ One server, one port (9999), path prefixes. All state is in memory. `startMockSe
 ### `/anthropic`: fake Claude Messages API
 - `POST /anthropic/v1/messages` needs `x-api-key` or `Authorization: Bearer` (the pinned SDK 1.14 sends Bearer). `stream: true` returns SSE in the documented order: `message_start`, `content_block_start`, `content_block_delta` (`text_delta` or `input_json_delta`), `content_block_stop`, `message_delta`, `message_stop`. Without `stream` it returns one JSON message.
 - Normal message: replies `Mock reply from <model id>: you said "<text>".` word by word (25 ms apart).
-- Last user message contains "propose" (any case): a short text block, then a `propose_changes` tool_use that updates `content/blog/one-next-step-per-page.md` (original text plus an HTML comment). `stop_reason: tool_use`.
+- Last user message contains "propose" (any case): a short text block, then a `propose_changes` tool_use that updates `content/blog/one-next-step-per-page.md`. It replaces one body line (`One message. One next step.` becomes `One message. One next step. Name the day you want it done.`), so the diff shows one removed and one added line. Front matter is untouched, so the file stays valid against the content schema. If that line is missing, it appends an HTML comment instead. `stop_reason: tool_use`.
 - Last user message holds a `tool_result` (the follow-up turn): final text, `end_turn`.
 - Only `propose_changes` is ever called. `list_files` and `read_file` are not simulated.
 
@@ -75,10 +75,11 @@ Seeded at start from the real `content/` files in your working tree (one commit,
 
 ### `/supabase`: fake Supabase Auth (GoTrue)
 Response shapes are what `@supabase/supabase-js` 2.x expects. Checked by running the installed client (`signInWithPassword`, `refreshSession`) and Kai's `requireSuperAdmin` against the mock. Not checked in a real browser.
-- `GET /supabase/auth/v1/user`: `Bearer test-super-admin` returns a flat user object with `app_metadata.role = "super_admin"`; `Bearer test-member` returns the same shape without a role; anything else returns 401 `{ code, error_code: "bad_jwt", msg }`.
-- `POST /supabase/auth/v1/token?grant_type=password` with `owner@example.com` / `correct-horse-battery-staple` returns a session whose `access_token` is `test-super-admin`; `member@example.com` with the same password gets `test-member`; anything else returns 400 `invalid_credentials`.
-- `grant_type=refresh_token` (token `refresh-<access token>`) returns a fresh session. `POST /auth/v1/logout` returns 204.
-- Assumption: the access token is a plain string, not a JWT. Code that decodes the JWT in the browser (for example `getClaims`) will fail against the mock. Tell Nico if a flow needs that and the mock will issue JWT-shaped tokens.
+- `GET /supabase/auth/v1/user`: a valid mock access token for the owner returns a flat user object with `app_metadata.role = "super_admin"`; the member's token returns the same shape without a role; anything else returns 401 `{ code, error_code: "bad_jwt", msg }`.
+- `POST /supabase/auth/v1/token?grant_type=password` with `owner@example.com` / `correct-horse-battery-staple` returns a session whose `access_token` is a JWT (HS256 with a local fake secret, 1 hour, `iss` = `<SUPABASE_URL>/auth/v1`); `member@example.com` with the same password gets a member JWT; anything else returns 400 `invalid_credentials`.
+- The literal strings `test-super-admin` and `test-member` are still accepted as bearer tokens, for curl and unit tests.
+- `grant_type=refresh_token` (token `refresh-test-super-admin` or `refresh-test-member`) returns a fresh session. `POST /auth/v1/logout` returns 204.
+- Because the token is a real JWT shape, code that decodes it in the browser (for example `getClaims`) works against the mock. The signature is checked only by the mock, with its fake secret.
 - The `apikey` header is not checked.
 
 CORS is open on the mock port so e2e tests may call it directly.

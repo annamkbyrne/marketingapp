@@ -74,7 +74,13 @@ function claudePlan(body) {
   if (/propose/i.test(text)) {
     let original = "";
     try { original = fs.readFileSync(path.join(ROOT, PROPOSE_PATH), "utf8"); } catch { /* seeded repo may differ */ }
-    const content = `${original.replace(/\s*$/, "")}\n\n<!-- Proposed by the mock agent: one more small, checkable step. -->\n`;
+    // Replace ONE body line (so the diff shows one "-" and one "+"); front matter is never touched.
+    // Fallback to an appended comment only if the target line is missing (the seeded repo may differ).
+    const OLD_LINE = "One message. One next step.";
+    const NEW_LINE = "One message. One next step. Name the day you want it done.";
+    const content = original.includes(`\n${OLD_LINE}\n`)
+      ? original.replace(`\n${OLD_LINE}\n`, `\n${NEW_LINE}\n`)
+      : `${original.replace(/\s*$/, "")}\n\n<!-- Proposed by the mock agent: one more small, checkable step. -->\n`;
     return {
       model, stopReason: "tool_use",
       blocks: [

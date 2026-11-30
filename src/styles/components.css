@@ -328,6 +328,11 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
 }
 .chat-compose .textarea { min-height: var(--target-min); max-height: 9rem; border: 0; background: transparent; }
 .chat-compose .textarea:focus-visible { outline-offset: 0; }
+/* Short viewports (landscape, 200% text): the compose bar stops sticking so it can never cover a focused
+   element (WCAG 2.4.11). Same pattern as .site-header. Must stay after the .chat-compose rule above. */
+@media (max-height: 40rem) {
+  .chat-compose { position: static; }
+}
 
 /* ================= Diff view ================= */
 .diff { background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); overflow: hidden; }
@@ -396,8 +401,24 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
 /* ================= Forced colors (Windows High Contrast): system colors, visible borders ================= */
 @media (forced-colors: active) {
   .glass, .tabbar, .toast, .sheet, .card, .panel, .diff, .bubble, .badge, .install-banner, .chat-compose { border: 1px solid CanvasText; box-shadow: none; background: Canvas; color: CanvasText; }
-  .btn { border-color: ButtonText; }
-  .btn--primary { background: Highlight; color: HighlightText; }
+  /* Buttons: background images are dropped in forced colors, and the old Highlight fill left the label on a
+     clashing system color (B1). Every variant is ButtonFace + ButtonText with a visible border; roles differ by
+     border weight and style, never by fill. Primary = 3 px border, secondary = 2 px, destructive = 2 px dashed
+     (the label always says what it does). */
+  .btn, .btn--primary, .btn--secondary, .btn--destructive {
+    background: ButtonFace; background-image: none; color: ButtonText;
+    border: 2px solid ButtonText; forced-color-adjust: auto;
+  }
+  .btn--primary { border-width: 3px; }
+  .btn--destructive { border-style: dashed; }
+  .btn:disabled, .btn[aria-disabled="true"] { background: ButtonFace; color: GrayText; border-color: GrayText; }
+  .skip-link { border: 2px solid CanvasText; }
+  /* Decorative shapes drawn with background-color would be forced to Canvas and vanish: use a system color. */
+  .typing span, .sheet__grabber, .divider::before, .divider::after { background: CanvasText; }
+  .badge::before { background: CanvasText; }
+  .agent-card__avatar { border: 1px solid CanvasText; }
+  .card--agent[aria-pressed="true"] { border-color: Highlight; }
+  .offline-banner { border: 1px solid CanvasText; }
   .tabbar__link[aria-current="page"], .site-header__nav a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .diff__row--add .diff__sign, .diff__row--del .diff__sign { color: CanvasText; }
   :focus-visible { outline-color: Highlight; }

@@ -32,7 +32,7 @@ Why: [ADR 0002](../adr/0002-supabase-auth-for-console.md). Security rules: [cons
 1. In the project, open **Project Settings**, then **API** (on newer dashboards, **API Keys** or **Connect**).
 2. Copy the **Project URL**. It looks like `https://abcdefghijklmnopqrst.supabase.co`.
 3. In Netlify, open **Project configuration**, then **Environment variables**.
-4. Add `SUPABASE_URL`. Paste the Project URL. Set the scope to **Functions** only. Do not mark it secret.
+4. Add `SUPABASE_URL`. Paste the Project URL. Set the scope to **Functions** only. Do not mark it secret. Only if you use a custom domain, paste that instead. See [Optional: custom domain](#optional-custom-domain-for-supabase).
 5. Go back to Supabase. Copy the **anon** key, or the **publishable** key if you see that name.
 6. In Netlify, add `SUPABASE_ANON_KEY`. Paste the key. Set the scope to **Functions** only. Do not mark it secret. It is public by design.
 7. Do **not** copy the **service_role** key or any **secret** key. The site never needs them. If you see one in Netlify, delete it.
@@ -174,11 +174,32 @@ Two-step sign-in (TOTP) is recommended in the threat model, but it is **not buil
 
 If the list does not appear, see Troubleshooting below.
 
+## Optional: custom domain for Supabase
+
+Skip this part. Most owners do. Without a custom domain, `SUPABASE_URL` is the Project URL and you do not set `SUPABASE_CUSTOM_DOMAIN`.
+
+Use this part only if you set up a custom domain for Supabase, for example `https://auth.example.com`. There are two setups. Pick one.
+
+| Setup | `SUPABASE_URL` in Netlify | `SUPABASE_CUSTOM_DOMAIN` in Netlify |
+|---|---|---|
+| Recommended: sign-in shows your domain | your custom domain, for example `https://auth.example.com` | the same address, exactly |
+| Fallback: use it if the recommended setup fails | the Project URL, `https://<project-ref>.supabase.co` | your custom domain |
+
+1. In Supabase, set up the custom domain. Follow Supabase's current custom domain instructions. Menu names change, so check them first.
+2. In Netlify, set the two variables as the table shows. Set the scope to **Functions** only. Do not mark them secret.
+3. In Netlify, open **Deploys**, then select **Trigger deploy**, then **Deploy site**. Netlify gives new variable values to the functions only on a new deploy.
+4. Ask Claude Code, in a pull request, to add your custom domain to `connect-src` in `netlify.toml`. Keep `https://<project-ref>.supabase.co` in the same list. Both must be there.
+5. Test sign-in. Open `/agents/`, sign in, and send "hello" to one agent. You should get a reply.
+6. If the console asks you to sign in again on every request, check Netlify's function logs. If the reason is `bad_token` or `bad_token_iss`, switch to the fallback setup, deploy again, and test again.
+7. If you use Google sign-in, check the redirect address in Part 7 against Supabase's custom domain instructions before you save it. This guide does not confirm that address yet.
+
+Do not set `SUPABASE_CUSTOM_DOMAIN` unless you use one of these setups.
+
 ## Go-live step: pin the site's allowed connections to your project
 
 The site's Content Security Policy currently lets the browser connect to any Supabase project (`https://*.supabase.co`). Before go-live, it must allow only your project. This is part of the go-live checklist in [deploy and rollback](deploy-and-rollback.md#go-live-checklist).
 
-1. Ask Claude Code, in a pull request, to change `connect-src` in `netlify.toml` to `https://<project-ref>.supabase.co`.
+1. Ask Claude Code, in a pull request, to change `connect-src` in `netlify.toml` to `https://<project-ref>.supabase.co`. If you use a custom domain, ask for that address to be added too.
 2. Do not edit `netlify.toml` in the Agent Console. Changes to it need a reviewed commit and security sign-off.
 
 ## Troubleshooting
@@ -188,6 +209,7 @@ The site's Content Security Policy currently lets the browser connect to any Sup
 | "That email and password don't match" | Check the email and password. Reset the password in **Authentication**, then **Users**, then the user's menu. |
 | "This account can't use Agents" | The Part 4 query did not run for this email, or you signed in with another account. Run the check query again. Sign out and in. |
 | "Couldn't reach the server" | Check that `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set in Netlify, with the scope **Functions**. Redeploy after you change them. |
+| The console says "not configured" | If you use a custom domain, `SUPABASE_URL` and `SUPABASE_CUSTOM_DOMAIN` must match exactly (recommended setup), or `SUPABASE_CUSTOM_DOMAIN` must be set (fallback setup). See [Optional: custom domain](#optional-custom-domain-for-supabase). Redeploy after you change them. |
 | Google sign-in returns to the wrong place | Check the redirect URL in Google Cloud and the Redirect URLs list in Supabase. They must match exactly. |
 | Sign-in works, then the console says you are signed out right away | Check **Site URL** and **Redirect URLs**. Check that the address starts with `https://`. |
 

@@ -28,7 +28,7 @@ These docs are the shared context for the expert agents that will build the app.
 
 | Doc | For |
 |---|---|
-| [Supabase setup](guides/supabase-setup.md) | Creating the Supabase project, owner account, super admin role, sign-in settings |
+| [Supabase setup](guides/supabase-setup.md) | Creating the Supabase project, owner account, super admin role, sign-in settings, optional custom domain |
 | [Deploy and rollback](guides/deploy-and-rollback.md) | Connecting Netlify, environment variables, GitHub token, go-live checklist, first deploy, checks, rollback |
 | [Deploy Preview checks](guides/deploy-preview-checks.md) | Checks to run on a Deploy Preview before go-live |
 | [Local development](guides/local-development.md) | Running the site and the functions on your computer, mock logins, tests |

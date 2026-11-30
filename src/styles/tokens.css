@@ -73,8 +73,11 @@
   --focus-offset: 2px;
 
   /* ---- Layout chrome ---- */
-  --header-h: 56px;
-  --tabbar-h: 60px;               /* content box: links + 4 px padding each side */
+  /* Chrome heights are in rem so they scale with the user's text size (WCAG 1.4.4 / 2.4.11):
+     at 200% text the tab bar grows, and the clearance that keeps content out from under it grows with it.
+     At the default 16 px root these equal the old 56 px and 60 px, so nothing changes at 100%. */
+  --header-h: 3.5rem;             /* 56 px at 100% */
+  --tabbar-h: 3.75rem;            /* 60 px at 100%: content box, links + 4 px padding each side */
   --tabbar-total: calc(var(--tabbar-h) + 2px);   /* rendered height: plus the 1 px glass border top and bottom (measured 62) */
   --tabbar-offset: max(12px, env(safe-area-inset-bottom));
   --tabbar-clearance: calc(var(--tabbar-total) + var(--tabbar-offset) + var(--space-4)); /* space the bar covers */

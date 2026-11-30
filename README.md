@@ -11,7 +11,7 @@ The design rule: **static front end, Netlify Functions for the Claude and GitHub
 - **Library:** blogs, articles, trainings and downloadable resources, written as Markdown in `content/`. Search with Pagefind.
 - **Install:** add to the Home Screen on iPhone (Share, then Add to Home Screen) or install the app on Android.
 - **Offline:** saved items open without internet. A service worker caches them.
-- **Agent Console** (owner only, `/agents/`): list the agents, chat with one, review each proposal as a diff, then **Approve** (commit to GitHub) or **Send back**.
+- **Agent Console** (owner only, `/agents/`): list the agents, chat with one, review each proposal as a diff, then **Approve...** (commit to GitHub) or **Send back**.
 - **Public pages:** Home, Library, How it works, Resources and Guide.
 
 ## Tech
@@ -92,10 +92,10 @@ Set these in **Netlify → Project configuration → Environment variables**. Us
 | `GITHUB_TOKEN` | Yes | GitHub → Settings → Developer settings → Fine-grained tokens (see below) |
 | `GITHUB_REPO` | No | `annamkbyrne/marketingapp` |
 | `GITHUB_BRANCH` | No | `main` |
-| `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co` |
+| `SUPABASE_URL` | No (public) | Supabase → Project Settings → API → Project URL, `https://<project-ref>.supabase.co`. Use your custom domain here only if you set one up (see the Supabase setup guide). |
 | `SUPABASE_ANON_KEY` | No (public by design) | Supabase → Project Settings → API keys: the **anon** (or publishable) key. Never the service role or secret key. |
 | `DAILY_TOKEN_BUDGET` | No | Optional. Claude tokens allowed per day (UTC). Default `2000000`. |
-| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Set it only if you use a Supabase custom domain, as the `https://` address. Leave it out otherwise. |
+| `SUPABASE_CUSTOM_DOMAIN` | No | Optional. Leave it out unless you use a Supabase custom domain. See [Optional: custom domain](docs/guides/supabase-setup.md#optional-custom-domain-for-supabase). |
 | `CONSOLE_OWNER_IDS` | No | Optional. Comma-separated Supabase user IDs. If set, only these users can use the console, on top of the `super_admin` role. |
 
 If you ever deploy a copy of this repo, set `GITHUB_REPO` to that copy so agent commits go to the right place.
