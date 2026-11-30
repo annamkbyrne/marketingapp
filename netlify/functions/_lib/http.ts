@@ -117,22 +117,29 @@ export async function readBodyCapped(req: Request, maxBytes: number): Promise<{ 
 // ---------------------------------------------------------------- owner check
 
 /**
- * Cheap pre-filter (Rook §3.1 steps 2-3, T13): JWT shape, length, unverified exp in the future and iss equal to
- * ours. These checks can only REJECT; nothing from the payload is used afterwards. Identity comes from getUser.
+ * Cheap pre-filter (Rook §3.1 steps 2-3, T13, S4): JWT shape, length, unverified exp in the future and iss equal to
+ * one of ours. These checks can only REJECT; nothing from the payload is used afterwards. Identity comes from getUser.
+ * Returns null when the token passes, or the log reason ("bad_token" or "bad_token_iss").
  */
-export function tokenPrefilter(authorization: string | null, supabaseUrl: string, nowMs = Date.now()): boolean {
-  if (!authorization || authorization.length > 4096 + 7) return false;
+export function tokenPrecheck(authorization: string | null, issuers: readonly string[], nowMs = Date.now()): null | "bad_token" | "bad_token_iss" {
+  if (!authorization || authorization.length > 4096 + 7) return "bad_token";
   const m = /^Bearer ([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/i.exec(authorization);
-  if (!m) return false;
+  if (!m) return "bad_token";
   try {
     const payload = JSON.parse(Buffer.from(m[2], "base64url").toString("utf8")) as { exp?: unknown; iss?: unknown };
-    if (typeof payload !== "object" || payload === null) return false;
-    if (typeof payload.exp !== "number" || payload.exp * 1000 <= nowMs) return false;
-    if (payload.iss !== `${supabaseUrl}/auth/v1`) return false;
-    return true;
+    if (typeof payload !== "object" || payload === null) return "bad_token";
+    if (typeof payload.exp !== "number" || payload.exp * 1000 <= nowMs) return "bad_token";
+    if (typeof payload.iss !== "string" || !issuers.includes(payload.iss)) return "bad_token_iss";
+    return null;
   } catch {
-    return false;
+    return "bad_token";
   }
+}
+
+/** Boolean form kept for existing callers: true when the token passes the pre-check. */
+export function tokenPrefilter(authorization: string | null, supabaseUrlOrIssuers: string | readonly string[], nowMs = Date.now()): boolean {
+  const issuers = typeof supabaseUrlOrIssuers === "string" ? [`${supabaseUrlOrIssuers}/auth/v1`] : supabaseUrlOrIssuers;
+  return tokenPrecheck(authorization, issuers, nowMs) === null;
 }
 
 export type Owner = { id: string };
@@ -142,9 +149,9 @@ export type OwnerResult = { ok: true; user: Owner } | { ok: false; response: Res
 export type OwnerDeps = { createClientFn?: CreateClientFn; now?: () => number };
 
 /**
- * Steps 2-4 of api.md's check order: bearer → getUser → app_metadata.role === "super_admin" (+ CONSOLE_OWNER_IDS).
- * The JWT pre-filter is skipped only when test overrides are allowed (never in production), because Nico's local
- * Supabase mock issues plain tokens such as "test-super-admin" (see docs/guides/local-development.md).
+ * Steps 2-4 of api.md's check order: bearer → JWT pre-check → getUser → app_metadata.role === "super_admin"
+ * (+ CONSOLE_OWNER_IDS). The pre-check ALWAYS runs (Rook S4): Nico's local Supabase mock issues JWT-shaped tokens
+ * with the right iss, so there is no test-mode skip.
  */
 export async function requireOwner(req: Request, cfg: AppConfig, fn: string, requestId?: string, deps: OwnerDeps = {}): Promise<OwnerResult> {
   if (!cfg.supabase) {
@@ -156,8 +163,9 @@ export async function requireOwner(req: Request, cfg: AppConfig, fn: string, req
     logEvent({ fn, requestId, status: 401, reason: "no_token" });
     return { ok: false, response: errorResponse(401, "unauthorized") };
   }
-  if (!cfg.overridesAllowed && !tokenPrefilter(authorization, cfg.supabase.url, (deps.now ?? Date.now)())) {
-    logEvent({ fn, requestId, status: 401, reason: "bad_token" });
+  const pre = tokenPrecheck(authorization, cfg.supabase.issuers, (deps.now ?? Date.now)());
+  if (pre) {
+    logEvent({ fn, requestId, status: 401, reason: pre });
     return { ok: false, response: errorResponse(401, "unauthorized") };
   }
   const r = await requireSuperAdmin(req, { supabaseUrl: cfg.supabase.url, anonKey: cfg.supabase.anonKey, createClientFn: deps.createClientFn });

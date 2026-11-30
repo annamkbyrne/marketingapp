@@ -32,7 +32,7 @@ Why: [ADR 0002](../adr/0002-supabase-auth-for-console.md). Security rules: [cons
 1. In the project, open **Project Settings**, then **API** (on newer dashboards, **API Keys** or **Connect**).
 2. Copy the **Project URL**. It looks like `https://abcdefghijklmnopqrst.supabase.co`.
 3. In Netlify, open **Project configuration**, then **Environment variables**.
-4. Add `SUPABASE_URL`. Paste the Project URL. Set the scope to **Functions** only. Do not mark it secret. Only if you use a custom domain, paste that instead. See [Optional: custom domain](#optional-custom-domain-for-supabase).
+4. Add `SUPABASE_URL`. Paste the Project URL, `https://<project-ref>.supabase.co`. Use this even if you use a custom domain. Set the scope to **Functions** only. Do not mark it secret. See [Optional: custom domain](#optional-custom-domain-for-supabase).
 5. Go back to Supabase. Copy the **anon** key, or the **publishable** key if you see that name.
 6. In Netlify, add `SUPABASE_ANON_KEY`. Paste the key. Set the scope to **Functions** only. Do not mark it secret. It is public by design.
 7. Do **not** copy the **service_role** key or any **secret** key. The site never needs them. If you see one in Netlify, delete it.
@@ -117,6 +117,8 @@ Skip this part if email and password are enough.
    ```
 
    The project ref is the part of your Project URL before `.supabase.co`.
+
+   If you use a custom domain, add its callback too (see [Optional: custom domain](#optional-custom-domain-for-supabase)).
 
 7. Select **Create**. Copy the **Client ID** and the **Client secret**.
 

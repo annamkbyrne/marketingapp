@@ -7,7 +7,8 @@ import { z } from "zod";
 import { LIMITS } from "./allowlist";
 
 export const AGENT_ID = /^[a-z0-9-]{1,64}$/;
-export const PROPOSAL_ID = /^p_[A-Za-z0-9_-]{8,64}$/;
+/** Exactly what newProposalId() makes: "p_" + 16 random bytes as base64url (Rook N1). */
+export const PROPOSAL_ID = /^p_[A-Za-z0-9_-]{22}$/;
 export const CHAT_MAX_BODY_BYTES = 256 * 1024;
 const MAX_TEXT = 100_000;
 
@@ -114,6 +115,7 @@ export const ProposalRecordSchema = z.object({
   commitSha: z.string().optional(),
   commitUrl: z.string().optional(),
   conflictPaths: z.array(z.string()).optional(),
+  conflictReason: z.enum(["file-changed", "branch-moved", "not-applicable"]).optional(),
 });
 export type ProposalRecord = z.infer<typeof ProposalRecordSchema>;
 

@@ -22,7 +22,7 @@ export type AppConfig = {
   anthropic: { apiKey: string | null; baseURL: string };
   github: { token: string | null; repo: string | null; branch: string; apiUrl: string };
   /** null when SUPABASE_URL / SUPABASE_ANON_KEY are missing or invalid (fail closed). */
-  supabase: { url: string; anonKey: string } | null;
+  supabase: { url: string; anonKey: string; issuers: string[] } | null;
   dailyTokenBudget: number;
   /** Optional defense in depth (T5): if set, the user id must also be in this list. */
   consoleOwnerIds: string[] | null;
@@ -94,7 +94,13 @@ export function getConfig(env: Env = process.env, ctx?: DeployCtx): AppConfig {
   const anonKey = env.SUPABASE_ANON_KEY?.trim() ?? "";
   let supabase: AppConfig["supabase"] = null;
   if (supaUrl && anonKey) {
-    if (supabaseUrlOk(supaUrl, env, allowed)) supabase = { url: supaUrl, anonKey };
+    if (supabaseUrlOk(supaUrl, env, allowed)) {
+      // Rook S4: tokens carry iss = <auth host>/auth/v1. With a Supabase custom domain the iss is that domain.
+      const custom = env.SUPABASE_CUSTOM_DOMAIN?.trim().replace(/\/+$/, "");
+      const issuers = [`${supaUrl}/auth/v1`];
+      if (custom && custom.startsWith("https://") && custom !== supaUrl) issuers.push(`${custom}/auth/v1`);
+      supabase = { url: supaUrl, anonKey, issuers };
+    }
     else logEvent({ fn: "config", reason: "config_invalid", variable: "SUPABASE_URL" });
   }
 
