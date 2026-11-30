@@ -20,7 +20,7 @@ Flags and variables:
 
 - Serves `dist/`: `/x` resolves to `x`, `x/index.html` or `x.html`; unknown paths get `dist/404.html` with status 404. Static files get the `[[headers]]` from `netlify.toml` (CSP, cache rules, `application/manifest+json`). Functions do not get those headers, as on Netlify.
 - Loads every top-level `netlify/functions/*.mts` (also `.ts`, `.mjs`, `.js`; `_lib/` and `*.test.*` are skipped), matches `config.path` (`:param` and `*` supported) and `config.method`, then calls `handler(request, context)`. The context has `params`, `site.url`, `requestId`, `ip`, `deploy.context`, `waitUntil` and `cookies` stubs. `/.netlify/functions/<name>` works too.
-- Functions named `*-background` (or `config.background: true`) return 202 at once and run detached, as on Netlify. There is no 15 minute limit locally.
+- Background functions are deferred (ADR 0003 and 0004), so there is none to run locally. A long chat continues with **Keep going** in the same chat. (The local server would still run a function named `*-background` or with `config.background: true` detached, but the app has none.)
 - Responses are written as they arrive, so SSE streams. Closing the browser tab aborts `request.signal`.
 - `globalThis.Netlify.env` exists for code that uses `Netlify.env.get`.
 - Not emulated: `rateLimit`, scheduled functions, the 60 s limit, deploy contexts. Test those on a Deploy Preview.

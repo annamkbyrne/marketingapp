@@ -9,18 +9,18 @@ Do them once before go-live, and again after any change to sign-in, headers or t
 1. In Netlify, open the project and go to **Deploys**.
 2. Open the Deploy Preview for your pull request. Note its address: `https://deploy-preview-<number>--<site>.netlify.app`.
 3. Open **Logs and metrics**, then **Functions**, in a second browser tab. You will read function logs there.
-4. Make sure the Supabase redirect URLs include the Deploy Preview address (see [Supabase setup](supabase-setup.md)). If not, Google sign-in fails for a reason that has nothing to do with the code.
+4. Do **not** add the Deploy Preview address to the Supabase redirect URLs. The live project lists only your production `/agents/` address (see [Supabase setup](supabase-setup.md), Part 8). Google sign-in is not checked on the preview; see "After go-live" below.
 5. Use a test commit target you can throw away. Check 4 makes a real commit on the preview's branch.
 
-## V1: sign-in works with both methods
+## V1: password sign-in works
+
+On a Deploy Preview, check **password** sign-in only. Password sign-in needs no redirect address.
 
 1. Open `<preview address>/agents/` in a private window.
 2. Sign in with your **password**.
 3. Expected: the agent list loads. In Functions logs, `agents` shows status 200.
-4. Sign out. Sign in with **Google**.
-5. Expected: the same agent list loads, with status 200.
-6. In the function logs for both sign-ins, search for `bad_token` and `bad_token_iss`.
-7. Expected: neither appears. If either appears, stop and report it.
+4. In the function logs for the sign-in, search for `bad_token` and `bad_token_iss`.
+5. Expected: neither appears. If either appears, stop and report it.
 
 ## V2: the deploy context is detected
 
@@ -49,7 +49,7 @@ Do them once before go-live, and again after any change to sign-in, headers or t
 ### Content Security Policy
 
 1. Open the preview in Chrome. Open DevTools (F12), then the **Console** tab.
-2. Sign in with password, then again with Google. Open Home, Library (try a search) and Agents.
+2. Sign in with password. Open Home, Library (try a search) and Agents.
 3. Expected: no message that starts with `Refused to ...` or mentions `Content Security Policy`.
 4. If the site sends a Report-Only policy, no violation reports should be listed for sign-in either.
 
@@ -59,6 +59,16 @@ Do them once before go-live, and again after any change to sign-in, headers or t
 2. Expected: GitHub refuses it (403 or 404), and no file appears.
 3. Delete the throwaway branch afterwards.
 
+## After go-live: Google sign-in on production
+
+Google sign-in cannot be checked on a Deploy Preview, because the live project only accepts your production address. Check it on production, right after go-live.
+
+1. Open `https://<your production site>/agents/` in a private window.
+2. Sign in with **Google**.
+3. Expected: you return to `/agents/` and the agent list loads, with status 200.
+4. In the function logs, search for `bad_token` and `bad_token_iss`. Expected: neither appears.
+5. If Google sign-in fails, roll back: publish the previous deploy, as described in [Deploy and roll back](deploy-and-rollback.md) (Part 9). Then tell the agent team what you saw. Password sign-in still works as a way in.
+
 ## Record the result
 
-Write down the date, the preview address, and pass or fail for V1, V2, V3, V4 and the two extra checks. Send the notes to the agent team. Do not paste tokens, cookies or full log lines that contain them.
+Write down the date, the preview address, and pass or fail for V1, V2, V3, V4 and the two extra checks. After go-live, add the result of the Google sign-in check on production. Send the notes to the agent team. Do not paste tokens, cookies or full log lines that contain them.

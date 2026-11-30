@@ -56,6 +56,18 @@ test.describe("authentication and role", () => {
     }
   });
 
+  test("a forged JWT that claims super_admin but has a bad signature gives 401 (threat model tests 5, 9)", async ({ request }) => {
+    const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const now = Math.floor(Date.now() / 1000);
+    const claims = { sub: "00000000-0000-4000-8000-000000000001", role: "super_admin", app_metadata: { role: "super_admin" }, aud: "authenticated", iss: `${SITE}/supabase/auth/v1`, exp: now + 3600 };
+    const forged = `${b64({ alg: "HS256", typ: "JWT" })}.${b64(claims)}.${Buffer.from("not-the-signature").toString("base64url")}`;
+    const expired = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ ...claims, exp: now - 60 })}.${Buffer.from("x").toString("base64url")}`;
+    for (const [name, token] of [["forged signature", forged], ["expired", expired]]) {
+      const res = await request.get(`${SITE}/api/agents`, { headers: bearer(token) });
+      expect(res.status(), name).toBe(401);
+    }
+  });
+
   test("a token in the query string or a cookie is not accepted", async ({ request }) => {
     const token = await accessTokenFor(request, OWNER);
     expect((await request.get(`${SITE}/api/agents?access_token=${token}`)).status()).toBe(401);
