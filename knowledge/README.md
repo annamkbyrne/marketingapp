@@ -41,5 +41,10 @@ npm test            # unit examples (node --test) + browser examples (Playwright
 | `ui-designer-apple-liquid-glass` | 3 | `glass-tab-bar.html`, `glass.spec.mjs`, `tokens.css` | developer.apple.com, developer.mozilla.org, playwright.dev |
 | `ux-designer-apple-hig` | 2 | `console-approve-flow.md`, `save-for-offline-flow.md` | developer.apple.com |
 
+## Historical examples
+These describe the retired password gate. The shipped app uses Supabase Auth (ADR 0002/0003). Each carries a "HISTORICAL" header and is kept, with its passing test, as a reference for the pattern, not for this app:
+- `security-expert`: `session-and-csrf.mts`, `password-hash.mts`, `docs/owasp-passwords-sessions-csrf.md`
+- `netlify-engineer`: `member-gate.ts`, `member-gate.test.mts`
+
 ## Keeping it current
 The `meta-agent` owns this folder. When a note is out of date, re-read the official page, update the note and its "read" date, re-run `npm test`, and record the change in `docs/expert-roster.md`.
