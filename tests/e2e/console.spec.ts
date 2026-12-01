@@ -22,6 +22,14 @@ test.describe("signed out and wrong people", () => {
     await expect(page.locator("#agents-list > li")).toHaveCount(0);
   });
 
+  test("before Supabase is set up, the page says so and offers no retry", async ({ page }) => {
+    await page.route("**/api/config", (route) => route.fulfill({ status: 503, json: { error: { code: "not_configured", message: "Not configured." } } }));
+    await openConsole(page);
+    await expect(page.locator("#checking-error")).toContainText("isn't set up yet");
+    await expect(page.locator("#checking-retry")).toBeHidden();
+    await expect(page.getByLabel("Email")).toBeHidden();
+  });
+
   test("a wrong password shows an error and stays on the sign-in panel", async ({ page }) => {
     await signIn(page, { email: OWNER.email, password: "not-the-password" });
     await expect(page.locator("#signin-error")).toContainText("don't match");

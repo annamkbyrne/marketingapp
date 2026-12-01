@@ -20,7 +20,7 @@ import { t } from "../../console/copy.js";
       <h1 id="checking-title" tabindex="-1">{t("console.title")}</h1>
       <p id="checking-text">{t("console.checking")}</p>
       <div class="console-error" id="checking-error" hidden>
-        <p>{t("console.checking.error")}</p>
+        <p id="checking-error-text">{t("console.checking.error")}</p>
         <button type="button" class="btn btn--secondary" id="checking-retry">{t("common.tryAgain")}</button>
       </div>
       <ul class="console-skeletons" aria-hidden="true"><li></li><li></li><li></li><li></li></ul>

@@ -5,6 +5,7 @@ export const COPY = {
   "console.title": "Agents",
   "console.checking": "Checking your sign-in...",
   "console.checking.error": "Couldn't reach the server. Check your connection and try again.",
+  "console.notConfigured": "The Agents page isn't set up yet. The library works without it. To turn it on, connect Supabase sign-in as shown in the Guide.",
   "console.offline": "You're offline. Chats and approvals need a connection.",
   "common.error": "Error",
   "common.opensNewTab": " (opens in a new tab)",

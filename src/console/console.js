@@ -173,15 +173,18 @@ async function boot() {
   $("checking-error").hidden = true;
   $("checking-text").hidden = false;
   setOffline(!navigator.onLine);
-  const showCheckingError = () => {
+  const showCheckingError = (key = "console.checking.error") => {
+    $("checking-error-text").textContent = t(key);
+    $("checking-retry").hidden = key === "console.notConfigured";
     $("checking-error").hidden = false;
     $("checking-text").hidden = true;
-    alertText(t("console.checking.error")); // Iris S7
+    alertText(t(key)); // Iris S7
   };
   const timer = setTimeout(showCheckingError, 8000);
   try {
     if (!state.supabase) {
       const res = await fetch("/api/config", { cache: "no-store" });
+      if (res.status === 503) { clearTimeout(timer); showCheckingError("console.notConfigured"); return; }
       if (!res.ok) throw new Error("config");
       const cfg = await res.json();
       state.supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
