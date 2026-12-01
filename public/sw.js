@@ -1,12 +1,13 @@
 // The Solo Journal service worker. Strategy table: docs/design/pwa-spec.md.
 // Bump VERSION only when the precache list changes; hashed /_astro/* files are cached at runtime.
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL = `shell-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const PAGEFIND = `pagefind-${VERSION}`;
+const FONTS = `fonts-${VERSION}`;
 const DOWNLOADS = "downloads"; // user-saved files; not versioned so a deploy never wipes them
-const KEEP = new Set([SHELL, PAGES, ASSETS, PAGEFIND, DOWNLOADS]);
+const KEEP = new Set([SHELL, PAGES, ASSETS, PAGEFIND, FONTS, DOWNLOADS]);
 const SHELL_FILES = [
   "/", "/library/", "/resources/", "/offline/", "/manifest.webmanifest",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon-180.png",
@@ -14,6 +15,7 @@ const SHELL_FILES = [
 const MAX_ASSETS = 80;
 const MAX_PAGES = 60;
 const MAX_PAGEFIND = 150;
+const MAX_FONTS = 24; // Fraunces + Inter, a few weights/subsets; separate cache so fonts never evict JS/CSS from ASSETS
 
 self.addEventListener("install", (event) => {
   // Not skipWaiting here: the page asks for it when the user taps "Reload".
@@ -82,6 +84,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Self-hosted web fonts (@fontsource files are emitted as hashed /_astro/*.woff2|woff): cache-first on first use,
+  // own capped cache. Not precached: the hashed names are unknown to this file. Pages use font-display: swap.
+  if (/\.(woff2?|ttf|otf)$/i.test(url.pathname) && (url.pathname.startsWith("/_astro/") || url.pathname.startsWith("/fonts/"))) {
+    event.respondWith(cacheFirst(req, FONTS, MAX_FONTS));
+    return;
+  }
   // Hashed build output never changes under the same URL: cache-first.
   if (url.pathname.startsWith("/_astro/")) {
     event.respondWith(cacheFirst(req, ASSETS));
@@ -109,7 +117,9 @@ async function navigation(event, req, url) {
   const cache = await caches.open(PAGES);
   // Ignore the query string so "/?source=pwa" matches "/".
   const key = url.origin + url.pathname;
-  const cached = (await cache.match(key)) || (await caches.match(key));
+  // "/library/?type=articles" must match the cached "/library/" page (filters run in the page), so the filter links work offline.
+  const opts = url.pathname === "/library/" ? { ignoreSearch: true } : undefined;
+  const cached = (await cache.match(key, opts)) || (await caches.match(key, opts));
   const network = fetch(req).then((res) => {
     if (res.ok && res.type === "basic" && !res.redirected) {
       event.waitUntil(cache.put(key, res.clone()).then(() => trim(cache, MAX_PAGES)));
@@ -128,11 +138,11 @@ async function staleWhileRevalidate(event, req, name, max) {
   return (await network) || Response.error();
 }
 
-async function cacheFirst(req, name) {
+async function cacheFirst(req, name, max = MAX_ASSETS) {
   const cache = await caches.open(name);
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok && res.type === "basic") { await cache.put(req, res.clone()); await trim(cache, MAX_ASSETS); }
+  if (res.ok && res.type === "basic") { await cache.put(req, res.clone()); await trim(cache, max); }
   return res;
 }

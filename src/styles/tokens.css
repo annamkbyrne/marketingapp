@@ -75,6 +75,9 @@
   /* Defined once here; the dark theme only swaps the --wash-* stops above (same element, so var() re-resolves). */
   --gradient-warm: linear-gradient(120deg, var(--wash-pink) 0%, var(--wash-peach) 50%, var(--wash-butter) 100%);
   --gradient-cool: linear-gradient(120deg, var(--wash-lavender) 0%, var(--wash-periwinkle) 100%);
+  /* Second direction (".--flip" modifiers): same stops, mirrored, so two bands in a row do not look identical. */
+  --gradient-warm-flip: linear-gradient(300deg, var(--wash-pink) 0%, var(--wash-peach) 50%, var(--wash-butter) 100%);
+  --gradient-cool-flip: linear-gradient(300deg, var(--wash-lavender) 0%, var(--wash-periwinkle) 100%);
 
   /* ---- Type ---- */
   --font-display: "Fraunces Variable", Fraunces, Georgia, "Times New Roman", serif;
@@ -227,9 +230,11 @@
     /* Washes become flat sunken fills (no gradient noise behind text). */
     --gradient-warm: linear-gradient(var(--color-surface-sunken), var(--color-surface-sunken));
     --gradient-cool: linear-gradient(var(--color-surface-sunken), var(--color-surface-sunken));
+    --gradient-warm-flip: linear-gradient(var(--color-surface-sunken), var(--color-surface-sunken));
+    --gradient-cool-flip: linear-gradient(var(--color-surface-sunken), var(--color-surface-sunken));
   }
 }
-/* ---- Increase Contrast (dark): this block must resets everything the light block above set ---- */
+/* ---- Increase Contrast (dark): this block must reset everything the light block above set ---- */
 @media (prefers-color-scheme: dark) and (prefers-contrast: more) {
   :root {
     --color-text: #ffffff;

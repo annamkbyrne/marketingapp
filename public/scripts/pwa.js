@@ -10,12 +10,25 @@
  *     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1113">
  *     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  *   </head>
- *   Elements (all optional; the script does nothing for ids that are missing):
- *   <button id="install-button" type="button" hidden>Install the app</button>
- *   <div id="ios-install-hint" hidden>
- *     <p>Install this app: tap Share, then Add to Home Screen.</p>
- *     <button type="button" id="ios-install-dismiss">Dismiss</button>   (optional; any [data-dismiss] button inside also works)
- *   </div>
+ *   Install elements (all optional; every element that matches is handled, so Home and the footer can each have their own):
+ *     [data-install-button]    Real <button>. Shown only when the browser can install (Android/Chromium, after
+ *                              beforeinstallprompt, not standalone, online). Click calls prompt(). Hidden after use/install.
+ *     [data-install-how]       "How to install" link or text. Bare attribute: shown whenever the app is not installed
+ *                              (opening the sheet is the markup's job). data-install-how="ios": shown only on
+ *                              iPhone/iPad, not standalone, not dismissed (Home band "Show me how").
+ *     [data-install-fallback]  "Browse the library". Shown only when NO install action is possible (installed, dismissed,
+ *                              offline, or no install route). Never shown next to an install action.
+ *     [data-ios-hint]          Floating iOS hint. Shown on iPhone/iPad, not standalone, not dismissed, and NOT on "/"
+ *                              (the Home band replaces it there). Dismiss with a [data-dismiss] button inside it.
+ *     [data-install-dismiss]   Any button, anywhere ("Not now"). Remembers the dismissal for 14 days (localStorage),
+ *                              hides the iOS hint and updates the state below.
+ *   State hook for the Home band (title/body switch): <html data-install-state="available|none"> is set on load and
+ *   whenever it changes, and a "sj:install-state" event (detail: { state }) fires on document. "available" means an
+ *   install action exists right now (Android prompt ready, or iOS not standalone and not dismissed); otherwise "none".
+ *   All install elements should start with the hidden attribute; without JS nothing install-related shows.
+ *   Aliases kept until the markup moves over (same behaviour): #install-button = [data-install-button],
+ *   #ios-install-hint = [data-ios-hint], #ios-install-dismiss = [data-install-dismiss].
+ *   Other elements:
  *   <div id="update-toast" role="status" hidden>
  *     New version ready. <button type="button" id="update-reload">Refresh</button>
  *   </div>
@@ -26,48 +39,89 @@
   "use strict";
 
   function $(id) { return document.getElementById(id); }
-  function show(el) { if (el) el.hidden = false; }
-  function hide(el) { if (el) el.hidden = true; }
+  function all(sel) { return document.querySelectorAll(sel); }
+  function setHidden(list, hidden) { for (var i = 0; i < list.length; i++) list[i].hidden = hidden; }
+
+  var BUTTONS = "[data-install-button], #install-button";
+  var HOW = "[data-install-how]";
+  var FALLBACK = "[data-install-fallback]";
+  var HINTS = "[data-ios-hint], #ios-install-hint";
+  var DISMISSERS = "[data-install-dismiss], #ios-install-dismiss";
 
   var standalone = false;
   try { standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; } catch (e) {}
 
-  // ---- Android / Chromium install button ----
-  var deferred = null;
-  var installButton = $("install-button");
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPadOS reports as Mac
+  var onHome = window.location.pathname === "/";
+
+  // Dismissal lasts 14 days (flows 1.3). An old "1" value counts as expired.
+  var DISMISS_KEY = "sj-ios-hint-dismissed";
+  var DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
+  function isDismissed() {
+    try {
+      var at = parseInt(window.localStorage.getItem(DISMISS_KEY), 10);
+      return at > 1000000000000 && Date.now() - at < DISMISS_MS;
+    } catch (e) { return false; }
+  }
+
+  var deferred = null;   // the saved beforeinstallprompt event
+  var installed = false; // appinstalled fired in this session
+  var lastState = "";
+
+  function online() { return navigator.onLine !== false; }
+
+  function render() {
+    var androidReady = !!deferred && !standalone && !installed && online();
+    var iosReady = isIOS && !standalone && !installed && !isDismissed();
+    var state = (androidReady || iosReady) ? "available" : "none";
+
+    setHidden(all(BUTTONS), !androidReady);
+    // Bare data-install-how: any non-installed state. data-install-how="ios": iOS route only.
+    var hows = all(HOW);
+    for (var i = 0; i < hows.length; i++) {
+      var iosOnly = hows[i].getAttribute("data-install-how") === "ios";
+      hows[i].hidden = standalone || installed || (iosOnly ? !iosReady : false);
+    }
+    setHidden(all(FALLBACK), state === "available");
+    // Floating iOS hint: never on "/" (the Home band replaces it), never when installed or dismissed.
+    setHidden(all(HINTS), !(iosReady && !onHome));
+
+    document.documentElement.setAttribute("data-install-state", state);
+    if (state !== lastState) {
+      lastState = state;
+      document.dispatchEvent(new CustomEvent("sj:install-state", { detail: { state: state } }));
+    }
+  }
+
+  // ---- Android / Chromium install button(s) ----
   window.addEventListener("beforeinstallprompt", function (event) {
     event.preventDefault();
     deferred = event;
-    if (!standalone) show(installButton);
+    render();
   });
-  if (installButton) {
-    installButton.addEventListener("click", function () {
+  window.addEventListener("appinstalled", function () { deferred = null; installed = true; render(); });
+  window.addEventListener("online", render);
+  window.addEventListener("offline", render);
+
+  document.addEventListener("click", function (event) {
+    var t = event.target;
+    if (!t || !t.closest) return;
+    if (t.closest(BUTTONS)) {
       if (!deferred) return;
       var evt = deferred;
       deferred = null;
-      hide(installButton);
+      render(); // hides every install button at once
       evt.prompt();
-    });
-  }
-  window.addEventListener("appinstalled", function () { deferred = null; hide(installButton); hide($("ios-install-hint")); });
-
-  // ---- iOS hint (iPhone/iPad, not standalone, not dismissed) ----
-  var DISMISS_KEY = "sj-ios-hint-dismissed";
-  var hint = $("ios-install-hint");
-  var ua = navigator.userAgent || "";
-  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); // iPadOS reports as Mac
-  var dismissed = false;
-  try { dismissed = window.localStorage.getItem(DISMISS_KEY) === "1"; } catch (e) {}
-  if (hint && isIOS && !standalone && !dismissed) {
-    show(hint);
-    var dismissBtn = $("ios-install-dismiss") || hint.querySelector("[data-dismiss]");
-    if (dismissBtn) {
-      dismissBtn.addEventListener("click", function () {
-        hide(hint);
-        try { window.localStorage.setItem(DISMISS_KEY, "1"); } catch (e) {}
-      });
+      return;
     }
-  }
+    if (t.closest(DISMISSERS) || (t.closest("[data-dismiss]") && t.closest(HINTS))) {
+      try { window.localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+      render();
+    }
+  });
+
+  render(); // iOS hint and the no-install fallback do not wait for any event
 
   // ---- Service worker, update toast, save for offline ----
   if (!("serviceWorker" in navigator)) return;
