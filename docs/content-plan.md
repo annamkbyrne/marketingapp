@@ -154,7 +154,7 @@ ____________________________________________
 ____________________________________________
 
 3. YOUR ANCHOR OFFER
-The one offer you will price first:
+The bigger offer your first one will sit next to:
 ____________________________________________
 
 4. THE REASON (write this before the number)
@@ -267,7 +267,7 @@ The page shows the title and summary from front matter, so the body does not rep
 
 ### Headline formulas
 
-Sentence case. Benefit first. Use `title_em` (optional, must be a phrase inside the title) to italicise the key word if the design uses it.
+Title Case, as in the launch library (the owner's reference blog uses it). Benefit first. Use `title_em` (optional, must be a phrase inside the title) to italicise the key word if the design uses it.
 
 | Formula | Example shape |
 |---|---|

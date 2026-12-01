@@ -52,7 +52,7 @@ Not sure what your result is? Lesson 1 of the first-offer training walks you thr
 
 Now ask what that result is worth to the person who gets it. Think in their terms: time saved, a problem gone, a decision finally made.
 
-- **Ask what it replaces.** What were they doing before, and what did that cost them in time, stress or missed work? Your price often sits well below the cost of staying stuck.
+- **Ask what it replaces.** What were they doing before, and what did that cost them in time, stress or missed work? Your price may sit well below the cost of staying stuck.
 - **Compare with the alternative.** If they did not hire you, what would they do? Hire someone else, try alone for months, or put it off. Name that alternative.
 - **Use only what is true.** Do not reach for a big number to impress anyone. If you do not know what a result is worth to a client, ask them.
 
@@ -87,7 +87,7 @@ If you cannot finish the sentence, the number is not ready yet. That is useful t
 ## Three mistakes I would skip
 
 - **Pricing by the hour.** Hours are what you spend, not what your client gets. Pricing by hours means you earn less as you get faster, and it makes the client count your time instead of their result.
-- **Discounting before anyone asks.** Do not lower the price in your head to dodge an awkward moment. Wait for the question. Often it never comes.
+- **Discounting before anyone asks.** Do not lower the price in your head to dodge an awkward moment. Wait for the question. Sometimes it never comes.
 - **Apologizing with your voice.** "It's, um, six hundred, but we can talk" tells the client the number is soft. Say the reason, say the number, then stop talking.
 
 <!-- TODO(owner): add a short story of a time you priced by hours (or discounted too early) and what you changed. -->
@@ -100,10 +100,8 @@ Pick one person you trust. A client, a peer or a friend who runs a business all 
 
 Then stop and listen. Their first question is a gift. It shows you exactly what to explain better, and you can fix it before a paying client asks.
 
-## If I leave you with one thing…
+## The one thing I'd leave you with
 
 Write the reason before you write the number. A price you can explain will hold up when someone pushes on it, and one you cannot explain will not, however fair it is.
 
-You do not need a perfect price. You need one you can say out loud.
-
-**Your next step:** fill in the pricing worksheet. It walks you through the result, the anchor, the reason and the price, and takes about 15 minutes.
+Next: fill in the pricing worksheet. It walks you through the result, the anchor, the reason and the price, and takes about 15 minutes.

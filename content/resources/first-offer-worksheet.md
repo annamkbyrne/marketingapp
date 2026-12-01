@@ -3,7 +3,7 @@ type: resource
 title: "First Offer Worksheet: Write an Offer You Can Show This Week"
 title_em: Offer You Can Show This Week
 slug: first-offer-worksheet
-summary: "A printable worksheet for writing your first offer: who it is for, the result, what is included, price and reason."
+summary: "A one-page worksheet for writing your first offer: who it is for, the result, what is included, price and reason."
 outcome: A one-page offer you can show to a client this week.
 topics: [offers, positioning]
 level: start
@@ -25,7 +25,7 @@ takeaways:
 ---
 A first offer does not need a website, a logo or a sales page. It needs one page that says who it is for, what they get, what it costs and why.
 
-This worksheet is that page. It takes about 20 minutes. Print it, or fill it in on your phone. It saves for offline once you download it.
+This one-page worksheet is that page. It takes about 20 minutes. Print it, or keep your answers in a notes app on your phone. You can save it for offline use.
 
 ## What is on the page
 
@@ -53,4 +53,8 @@ This worksheet is used in both lessons of the first-offer training. Lesson 1 hel
 
 Show the page to the person you named, on the day you wrote down. Write down what they ask. Their first question tells you what to fix.
 
-**Your next step:** start lesson 1 and find the result your clients pay for. It takes about 8 minutes.
+## The one thing I'd leave you with
+
+A page shown to one real person beats a perfect one nobody sees.
+
+Next: start lesson 1 and find the result your clients pay for. It takes about 8 minutes.

@@ -3,7 +3,7 @@ type: resource
 title: "Pricing Worksheet: From Client Result to a Price You Can Explain"
 title_em: Price You Can Explain
 slug: pricing-worksheet
-summary: A printable worksheet that walks you from the client's result to a price and a one-line reason, in six short steps.
+summary: A one-page worksheet that walks you from the client's result to a price and a one-line reason, in six short steps.
 outcome: A filled-in worksheet with your price, your anchor offer and your reason.
 topics: [pricing]
 level: start
@@ -25,7 +25,7 @@ takeaways:
 ---
 Setting a price alone, with a blank page and a nagging doubt, is hard. This worksheet gives you six short prompts, in the right order, so the number comes last.
 
-It takes about 15 minutes. Print it, or fill it in on your phone. It saves for offline once you download it.
+It is a one-page worksheet and takes about 15 minutes. Print it, or keep your answers in a notes app on your phone. You can save it for offline use.
 
 ## What is on the page
 
@@ -33,7 +33,7 @@ The worksheet has six numbered blocks, each with lines to write on.
 
 - **1. The result.** Who do you help, and what result do they get? Write it in the words your clients use.
 - **2. What it changes for them.** In their words, what is different once they have this result? Think time saved, a problem gone, a decision made.
-- **3. Your anchor offer.** The one offer you will price first. Pick the bigger offer you want your first one to sit next to.
+- **3. Your anchor offer.** The bigger offer your first one will sit next to, so the first price has something to be compared with.
 - **4. The reason.** Finish "I charge this because…" before you touch the number.
 - **5. The price.** Your price, and what is included.
 - **6. Say it out loud.** Read your reason and price to one person, then note what they asked.
@@ -53,4 +53,8 @@ If you have not written your result sentence yet, do lesson 1 of the first-offer
 
 Book 10 minutes this week to show your price to one client or peer. Notice the first question they ask. That tells you what to explain better.
 
-**Your next step:** read how to price your first offer, which explains the thinking behind each block.
+## The one thing I'd leave you with
+
+Say your reason and your price to one real person before you quote it to a paying client.
+
+Next: read how to price your first offer, which explains the thinking behind each block.

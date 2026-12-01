@@ -26,7 +26,7 @@ When you describe an offer by its hours, you hand the client a calendar. They ha
 
 <!-- TODO(owner): confirm this is true for you: add one sentence on when you first noticed that describing your work by hours was holding you back. -->
 
-I've found that the fix is small. You change one sentence, and the whole offer starts to feel different. Let's dive in.
+I've found that the fix is small. You change one sentence, and the whole offer starts to feel different. Here is how.
 
 ## Hours say what you do. Results say what they get
 
@@ -59,7 +59,7 @@ Say it aloud. If it sounds like a slogan, cut a word. If it sounds like a person
 
 Not sure what result you sell? You do not need to invent one. Your clients have already told you.
 
-- **Read your thank-you notes.** Clients tend to thank you for the thing that mattered most to them. Collect the last three and look for the pattern.
+- **Read your thank-you notes.** Clients often thank you for the thing that mattered most to them. Collect the last three and look for the pattern.
 - **Ask what they would tell a friend.** "What would you say if a friend asked what I do?" Their answer is your headline, in their words.
 - **Look for the "finally".** "I finally sent my first invoice" and "I finally know what to charge" point to real change. Circle those.
 
@@ -89,10 +89,8 @@ The quickest way to feel the difference is to write one of your own offers both 
 
 <!-- TODO(owner): add one sentence on how clients reacted when you changed the wording. Only use what actually happened. -->
 
-## If I leave you with one thing…
+## The one thing I'd leave you with
 
 Your clients do not pay for your time. They pay for the day things are different. Say that day out loud, in one sentence, and the rest of the offer gets easier.
 
-You do not need to polish it. A rough sentence on the page beats a perfect one in your head.
-
-**Your next step:** start lesson 1 and find the result your clients pay for. It takes about 8 minutes.
+Next: start lesson 1 and find the result your clients pay for. It takes about 8 minutes.

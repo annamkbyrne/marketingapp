@@ -26,7 +26,7 @@ takeaways:
   - Pick the result that changed something in their business.
   - One sentence naming who you help and what they get is enough for now.
 ---
-Ask most solo owners what they sell and you get a list: calls, sessions, a framework, a PDF. Ask a client what they bought and you get one thing: the day something got easier.
+Ask a solo owner what they sell and you often get a list: calls, sessions, a framework, a PDF. Ask a client what they bought and you tend to hear one thing: the day something got easier.
 
 This lesson closes that gap. It takes about 8 minutes, and you end with one sentence naming who you help and the result they want.
 
@@ -75,8 +75,8 @@ Come back after 2 days, 7 days and 30 days. Read your sentence. Does it still so
 
 Coming back to it matters. Research on spaced learning, such as the [2024 meta-analysis by Martinengo and colleagues in JMIR](https://consensus.app/papers/details/w:1ac5c0bf-aae8-4ab4-a9af-017816820776/?utm_source=claude_desktop), found that spreading practice over time beat doing it all at once. That research is from health education, so treat it as a good sign, not a promise for your business.
 
-## If I leave you with one thing…
+## The one thing I'd leave you with
 
 You do not need a clever tagline. You need one honest sentence that says who you help and what they get.
 
-**Your next step:** draft your first offer in lesson 2. The first offer worksheet has space to write your sentence.
+Next: draft your first offer in lesson 2. The first offer worksheet has space to write your sentence.

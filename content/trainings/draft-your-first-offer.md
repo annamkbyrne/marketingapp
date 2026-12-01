@@ -32,7 +32,7 @@ This lesson takes about 10 minutes. You end with a one-page offer you can show t
 
 ## An offer is a promise on one page
 
-I keep offers short on purpose. An offer says what result you will help someone reach, what they get, what it costs and why.
+I keep offers short on purpose. <!-- TODO(owner): confirm this is true for you --> An offer says what result you will help someone reach, what they get, what it costs and why.
 
 If it needs a second page, you are probably explaining your process. Move that to the sales call.
 
@@ -67,8 +67,8 @@ For more help with the number itself, the article on pricing your first offer wa
 
 Come back after 2 days, 7 days and 30 days. Reread the offer. Add anything the person you showed it to asked about.
 
-## If I leave you with one thing…
+## The one thing I'd leave you with
 
 A rough offer in front of one real person teaches you more than a perfect one in your head.
 
-**Your next step:** fill in the pricing worksheet to check your price and your reason.
+Next: fill in the pricing worksheet to check your price and your reason.

@@ -3,7 +3,7 @@ type: blog
 title: "One Next Step per Page: The Habit That Gets Clients to Act"
 title_em: One Next Step per Page
 slug: one-next-step-per-page
-summary: Five links at the end of a message means no clicks. Give clients one thing to do, and watch more of them do it.
+summary: Five links at the end of a message leave clients unsure where to start. Give them one thing to do instead.
 outcome: You choose one next step for the last thing you send a client.
 topics: [clients, content]
 level: start
@@ -39,7 +39,7 @@ I'm not claiming a number for how much better this works. I'm telling you what I
 ## Four ways to write a next step that gets taken
 
 - **Start with a verb.** "Book 10 minutes", "Fill in the worksheet", "Reply with your answer". If the line starts with a verb, the reader knows what to do.
-- **Say how long it takes.** "It takes about 15 minutes" makes the step feel small. People say yes to small.
+- **Say how long it takes.** "It takes about 15 minutes" makes the step feel small. Small steps are easier to start.
 - **Add a day if you can.** "By Friday" gives the step a place in the week. Without a day, it floats.
 - **Make it one click away.** A link that goes straight to the thing beats a link to a menu. Cut every click you can.
 
@@ -55,20 +55,12 @@ If you cannot choose one, that tells you something. Your message may be trying t
 
 Here are some places a single next step fits well.
 
-- **After a session.** One action from the call, with a day. Not a list of everything we covered.
+- **After a session.** One action from the call, with a day. Not a list of everything you covered.
 - **In a proposal.** One way to say yes, such as "Reply 'yes' and I'll send the invoice".
 - **In a newsletter.** One link to one thing you want people to read or book, not a round-up of everything new.
 - **After a download.** One line telling them what to do with the file first.
 
-## What real owners do: your turn to add a voice
-
-Roundups are better with real voices. This is where tips from clients and peers belong.
-
-<!-- TODO(owner): add a real client or peer tip here: how they end their messages, what they used to do, and what changed. Name them only with their permission. -->
-
-<!-- TODO(owner): add a second real client or peer tip here. -->
-
-<!-- TODO(owner): add a third real client or peer tip here, or delete this section if you have none yet. -->
+<!-- TODO(owner): optional. Add a section here headed "How other owners end their messages" with two or three real client or peer tips: what they used to do, what they do now, what changed. Name them only with their permission. Leave it out if you have none yet. -->
 
 ## Pick yours now
 
@@ -78,8 +70,8 @@ Write the one thing you want them to do after reading it. Put it at the end, in 
 
 <!-- TODO(owner): add a short, true story about a time you gave a client too many options, or one clear step, and what happened. Do not add numbers you cannot back up. -->
 
-## If I leave you with one thing…
+## The one thing I'd leave you with
 
 Decide what you want a client to do before you write a single word. Then end with that, and only that.
 
-**Your next step:** read how to price your first offer. It ends with one step too.
+Next: read how to price your first offer. It ends with one step too.

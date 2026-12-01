@@ -19,7 +19,7 @@ const worksheets = {
     blocks: [
       ["1. THE RESULT", "Who do you help, and what result do they get?", LINE, LINE],
       ["2. WHAT IT CHANGES FOR THEM", "In their words, what is different once they have this result?", LINE, LINE],
-      ["3. YOUR ANCHOR OFFER", "The one offer you will price first:", LINE],
+      ["3. YOUR ANCHOR OFFER", "The bigger offer your first one will sit next to:", LINE],
       ["4. THE REASON (write this before the number)", "I charge this because ______________________", LINE],
       ["5. THE PRICE", "My price: ____________   What is included: ____________________"],
       ["6. SAY IT OUT LOUD", "Read your reason and price to one person. What did they ask?", LINE, LINE],
