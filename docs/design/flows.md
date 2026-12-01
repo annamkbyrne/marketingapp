@@ -60,7 +60,7 @@ The band is always on Home; what is inside it follows the install logic in 1.2 a
 | Installed (standalone), dismissed, or no install route | `[home.ready.title]` | Button `[home.cta]` only |
 | Offline and install needs the network | `[home.ready.title]` | Button `[home.cta]`; no install text |
 
-After "Not now": the band switches to the last row in place (no layout jump above it); focus moves to the Home h1; announce `[install.dismissed]` (as 1.3). On Home the floating iOS hint is not shown (the band is the hint); on other pages it is shown as before.
+After "Not now": the band switches to the last row in place (no layout jump above it); focus moves to the "Ready when you are" heading (`#ready-title`, `tabindex="-1"`); announce `[install.dismissed]` (as 1.3). On Home the iOS hint is not shown (the band is the hint); on other pages it is shown in page flow under the header (not fixed).
 
 ### 1.2 Install (Android and other Chromium)
 

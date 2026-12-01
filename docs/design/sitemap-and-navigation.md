@@ -68,11 +68,11 @@ No tab bar. The header holds all six links in one row: Home, Library, How it wor
 
 ### Markup
 
-- Header: `<header><a href="/">…</a><nav aria-label="Secondary">…</nav></header>`; the mobile two links are this nav.
+- Header: `<header><a href="/">…</a><nav aria-label="Site">…</nav></header>`; the mobile two links are this nav.
 - Tab bar: `<nav aria-label="Main">` with a `<ul>` of `<a>` links (real links, not buttons). Do not use `role="tablist"`: these are page links.
 - Footer: `<footer class="footer--ink"><nav aria-label="Footer">…</nav></footer>`. One `nav` holds both link columns.
 - Skip link "Skip to main content" is the first focusable element on every page.
-- Four `nav` landmarks have distinct labels: Main, Secondary, Footer, and (Home only) "Browse by type". Nothing else on a page is a `nav`. Filter tags in the Library are a `fieldset`, not a nav.
+- Four `nav` landmarks have distinct labels: Main, Site, Footer, and (Home only) "Browse by type". Nothing else on a page is a `nav`. Filter tags in the Library are a `fieldset`, not a nav.
 
 ### Install entry points
 

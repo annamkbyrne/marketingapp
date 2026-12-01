@@ -75,13 +75,20 @@ const footerApp = [
     <header class="site-header">
       <div class="site-header__inner">
         <a class="site-header__brand" href="/">The Solo Journal</a>
-        <nav class="site-header__nav" aria-label="Secondary">
+        <nav class="site-header__nav" aria-label="Site">
           <ul>
             {headerLinks.map((l) => <li class={l.wide ? "show-wide" : undefined}><a href={l.href} aria-current={cur(l.href)}>{l.label}</a></li>)}
           </ul>
         </nav>
       </div>
     </header>
+
+    <div class="install-hint" data-ios-hint role="region" aria-label="Install the app" hidden>
+      <div class="install-banner">
+        <p class="install-banner__text"><strong>Add The Solo Journal to your Home Screen</strong><br /><span class="muted">Tap Share, then Add to Home Screen.</span></p>
+        <div class="install-banner__actions"><button class="btn btn--secondary" type="button" data-open-install-sheet>Show me how</button> <button class="btn btn--secondary" type="button" data-install-dismiss>Not now</button></div>
+      </div>
+    </div>
 
     <main id="main" class="app-main" tabindex="-1">
       <slot />
@@ -120,7 +127,7 @@ const footerApp = [
     <dialog class="sheet" id="install-sheet" aria-labelledby="install-sheet-title">
       <div class="sheet__content">
         <span class="sheet__grabber" aria-hidden="true"></span>
-        <h2 class="sheet__title" id="install-sheet-title">Install on your phone</h2>
+        <h2 class="sheet__title" id="install-sheet-title" tabindex="-1">Install on your phone</h2>
         <div class="sheet__body stack">
           <p>In your browser's menu, choose Install app or Add to Home Screen.</p>
           <h3>On iPhone or iPad</h3>
@@ -136,10 +143,6 @@ const footerApp = [
     </dialog>
 
     <div class="toast-region">
-      <div class="install-banner" data-ios-hint role="region" aria-label="Install the app" hidden>
-        <p class="install-banner__text"><strong>Add The Solo Journal to your Home Screen</strong><br /><span class="muted">Tap Share, then Add to Home Screen.</span></p>
-        <div class="install-banner__actions"><button class="btn btn--secondary" type="button" data-open-install-sheet>Show me how</button> <button class="btn btn--secondary" type="button" data-install-dismiss>Not now</button></div>
-      </div>
       <div id="update-toast" class="toast toast--info" role="status" hidden>
         <p class="toast__text">New version ready.</p>
         <button id="update-reload" class="btn btn--primary toast__action" type="button">Refresh</button>
@@ -163,6 +166,7 @@ const footerApp = [
 </html>
 
 <style>
-  /* The hint lives in the fixed toast region (above the tab bar). The region ignores pointer events, so turn them back on. */
-  .toast-region .install-banner { pointer-events: auto; width: 100%; max-width: 28rem; }
+  /* The iOS hint sits in normal page flow (scrolls with the page), never fixed, so it cannot cover focused controls (WCAG 2.4.11). */
+  .install-hint { position: static; padding: var(--space-3) max(var(--space-4), env(safe-area-inset-left)) 0; }
+  .install-hint .install-banner { max-width: 40rem; margin-inline: auto; }
 </style>

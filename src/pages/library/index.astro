@@ -16,7 +16,7 @@ const types = ["all", "blog", "article", "training", "resource"] as const;
 
   <div class="container container--wide library-body stack" id="library" style="--stack-gap: var(--space-6)">
     <!-- Search and filters need JavaScript: they stay hidden until library.js turns them on. The full list below works without it. -->
-    <form class="stack" id="library-tools" role="search" hidden>
+    <form class="stack" id="library-tools" role="search" aria-label="Search the library" hidden>
       <div class="field">
         <label class="label" for="library-q">Search the library</label>
         <input class="input" id="library-q" name="q" type="search" autocomplete="off" />

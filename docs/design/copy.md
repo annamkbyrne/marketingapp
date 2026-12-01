@@ -30,7 +30,7 @@ Rules used: plain words, sentence case, buttons say what happens, errors say wha
 | nav.guide | Guide |
 | nav.agents | Agents |
 | nav.aria.main | Main |
-| nav.aria.secondary | Secondary |
+| nav.aria.secondary | Site |
 | nav.aria.footer | Footer |
 | footer.tagline | Made with Claude agents. Open source. |
 | footer.github | The code on GitHub |

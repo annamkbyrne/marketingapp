@@ -84,7 +84,7 @@ Use `env(safe-area-inset-*)` padding in CSS so content clears the notch and home
 | `[data-install-how]` | Any state where the app is not installed. The markup opens the install sheet. |
 | `[data-install-how="ios"]` | Only on iPhone and iPad, not installed, not dismissed. Used for "Show me how" in the Home band. |
 | `[data-install-fallback]` | Only when no install action is possible (installed, dismissed, offline, or no route). Never next to an install action. Usually "Browse the library". |
-| `[data-ios-hint]` | Floating hint on iPhone and iPad, not installed, not dismissed, and not on `/` (the Home band replaces it there). |
+| `[data-ios-hint]` | In-flow hint under the header on iPhone and iPad, not installed, not dismissed, and not on `/` (the Home band replaces it there). |
 | `[data-install-dismiss]` | Any button, anywhere ("Not now"). Remembers the dismissal and hides the hint. |
 
 - **Dismissal lasts 14 days.** It is stored in `localStorage` (`sj-ios-hint-dismissed`) as a timestamp. After 14 days the hint and the Home band come back.

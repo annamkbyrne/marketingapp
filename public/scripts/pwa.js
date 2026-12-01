@@ -18,7 +18,7 @@
  *                              iPhone/iPad, not standalone, not dismissed (Home band "Show me how").
  *     [data-install-fallback]  "Browse the library". Shown only when NO install action is possible (installed, dismissed,
  *                              offline, or no install route). Never shown next to an install action.
- *     [data-ios-hint]          Floating iOS hint. Shown on iPhone/iPad, not standalone, not dismissed, and NOT on "/"
+ *     [data-ios-hint]          In-flow iOS hint (under the header). Shown on iPhone/iPad, not standalone, not dismissed, and NOT on "/"
  *                              (the Home band replaces it there). Dismiss with a [data-dismiss] button inside it.
  *     [data-install-dismiss]   Any button, anywhere ("Not now"). Remembers the dismissal for 14 days (localStorage),
  *                              hides the iOS hint and updates the state below.
@@ -84,7 +84,7 @@
       hows[i].hidden = standalone || installed || (iosOnly ? !iosReady : false);
     }
     setHidden(all(FALLBACK), state === "available");
-    // Floating iOS hint: never on "/" (the Home band replaces it), never when installed or dismissed.
+    // In-flow iOS hint: never on "/" (the Home band replaces it), never when installed or dismissed.
     setHidden(all(HINTS), !(iosReady && !onHome));
 
     document.documentElement.setAttribute("data-install-state", state);
