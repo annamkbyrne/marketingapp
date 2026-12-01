@@ -4,8 +4,8 @@ import { test, expect } from "@playwright/test";
 
 const DEMO = "/mobile-pwa-expert/examples/pwa-demo/";
 
-// Wait until the worker is activated. The first visit is not controlled (sw.js doesn't call
-// clients.claim(), on purpose), so tests reload once after this to be served by the worker.
+// Wait until the worker is activated. sw.js now calls clients.claim(), but the tests still reload once
+// after this so every navigation is definitely served by the worker.
 async function swReady(page) {
   const state = await page.evaluate(async () => {
     const sw = (await navigator.serviceWorker.ready).active; // resolves while still "activating"

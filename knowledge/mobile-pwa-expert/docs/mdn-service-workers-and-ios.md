@@ -18,12 +18,16 @@ Sources (read 2026-11-29):
 - Storage (Safari 17 / iOS 17): data is evicted when the overall quota is exceeded, under storage pressure, or after no user interaction for some time. Eviction is per origin. `navigator.storage.persist()` is supported. WebKit grants it "based on heuristics like whether the website is opened as a Home Screen Web App".
 - ITP's 7-day cap on script-writable storage counts days of use in Safari. Home Screen web apps keep their own counter.
 
-## Our cache plan (docs/02)
+## Our cache plan (docs/02; matches `public/sw.js` v4)
 | Request | Strategy |
 |---|---|
 | App shell | Precache at install, versioned |
-| Pages and `/content/index.json` | Stale-while-revalidate |
-| Images | Cache-first, capped |
+| Page navigations | Network-first with a 3 s timeout; cached page if the network fails or is slow |
+| `/content/index.json` | Stale-while-revalidate |
+| Hashed `/_astro/*` assets and fonts | Cache-first, capped |
+| Updates | `skipWaiting()` on install, `clients.claim()` on activate; the toast only offers a reload |
 | Downloads | Network-only, unless the user taps "Save for offline" (then the `downloads` cache) |
 | `/api/*`, `/agents/*`, `/login/` | **Network only, never cached** |
-| Navigation offline, not cached | `/offline/` |
+| Navigation offline, page never cached | `/offline/` |
+
+Why network-first: with stale-while-revalidate pages and a new worker that waited for a tap, the owner saw the old design after a deploy. Every Approve redeploys the site, so a deploy must show on the next visit.
