@@ -44,13 +44,18 @@ const label = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
 const ext = { rel: "noopener noreferrer", target: "_blank" };
 ---
 <Base title="Resources" description="Every link this project relies on, in one place.">
-  <div class="container stack" style="--stack-gap: var(--space-6)">
-    <h1>Resources</h1>
-    <p>Every link this project relies on, in one place.</p>
+  <section class="hero hero--cool hero--compact" aria-labelledby="res-h1">
+    <div class="hero__inner">
+      <p class="hero__kicker">Resources</p>
+      <h1 class="hero__title" id="res-h1" tabindex="-1">Every link in <em>one</em> place</h1>
+      <p class="hero__lede">Every link this project relies on, in one place.</p>
+    </div>
+  </section>
 
+  <div class="container res-body stack" style="--stack-gap: var(--space-10)">
     <section class="stack" aria-labelledby="g-project">
       <h2 id="g-project">This project</h2>
-      <ul class="prose link-list">
+      <ul class="prose link-list link-rows">
         <li><a href="https://github.com/annamkbyrne/marketingapp" {...ext}>github.com/annamkbyrne/marketingapp<span class="sr-only"> (opens in a new tab)</span></a>. The code on GitHub. Read it, copy it, change it.</li>
         <li><a href="https://mcp-api.netlify.app/" {...ext}>mcp-api.netlify.app<span class="sr-only"> (opens in a new tab)</span></a>. MCP API demo. A live example of the API this project draws on.</li>
         <li><a href="/guide/">Guide</a>. Step-by-step setup and deploy.</li>
@@ -63,11 +68,27 @@ const ext = { rel: "noopener noreferrer", target: "_blank" };
       {order.map((g, i) => (
         <section class="stack" aria-labelledby={`g-${i}`}>
           <h3 id={`g-${i}`}>{g}</h3>
-          <ul class="prose link-list">
+          <ul class="prose link-list link-rows">
             {groups.get(g)!.map((u) => <li><a href={u} {...ext}>{label(u)}<span class="sr-only"> (opens in a new tab)</span></a></li>)}
           </ul>
         </section>
       ))}
     </section>
   </div>
+
+  <section class="section-band section-band--warm" aria-labelledby="res-band">
+    <div class="section-band__inner">
+      <h2 class="section-title" id="res-band">Need the steps?</h2>
+      <p>The Guide takes you from nothing to a live app.</p>
+      <p class="section-band__actions"><a class="btn btn--primary" href="/guide/">Read the Guide</a></p>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .res-body { padding-block: var(--space-10) 0; }
+  /* Plain rows: a thin rule between links instead of bullets. */
+  .link-rows { list-style: none; padding: 0; }
+  .link-rows li { padding-block: var(--space-2); border-top: 1px solid var(--color-border); }
+  .link-rows li:last-child { border-bottom: 1px solid var(--color-border); }
+</style>

@@ -2,7 +2,7 @@
 import { render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import ItemCard from "../../components/ItemCard.astro";
-import { getAllItems, itemUrl, metaLine, TYPE_LABEL } from "../../lib/content";
+import { getAllItems, itemUrl, kicker, titleParts } from "../../lib/content";
 
 export async function getStaticPaths() {
   const items = await getAllItems();
@@ -22,16 +22,20 @@ const series = d.type === "training" ? items.filter((i: any) => i.type === "trai
 const pos = series.findIndex((i: any) => i.id === item.id);
 const prev = pos > 0 ? series[pos - 1] : null;
 const next = pos >= 0 && pos < series.length - 1 ? series[pos + 1] : null;
+const tp = titleParts(d.title, d.title_em);
 const external = d.next_step.href.startsWith("https://");
 ---
 <Base title={d.title} description={d.summary}>
-  <div class="container">
+  <div class="container item-page">
     <p><a class="btn btn--secondary" href="/library/" data-back>Back</a></p>
-    <article class="stack" style="--stack-gap: var(--space-6)" data-pagefind-body data-pagefind-meta={`type:${d.type}`}>
-      <header class="stack" style="--stack-gap: var(--space-2)">
-        <p class="muted">{metaLine(item)}{d.type === "training" && series.length > 0 && ` · Lesson ${d.lesson} of ${series.length}`}</p>
-        <h1>{d.title}</h1>
-        <p><strong>You'll leave with:</strong> {d.outcome}</p>
+    <article class="stack" style="--stack-gap: var(--space-6)" data-pagefind-body data-pagefind-meta={`type:${d.type}`} data-last-lesson={d.type === "training" ? d.slug : undefined}>
+      <header class="stack" style="--stack-gap: var(--space-3)">
+        <p class="card__kicker">{kicker(item)} · {d.minutes} min</p>
+        <h1 class="item-title" tabindex="-1">{tp.before}{tp.em && <em>{tp.em}</em>}{tp.after}</h1>
+        <div class="panel panel--outcome">
+          <p class="card__kicker">You'll leave with</p>
+          <p class="panel__lede">{d.outcome}</p>
+        </div>
         {d.hero_image && <img src={d.hero_image} alt={d.hero_alt} width="640" height="360" fetchpriority="high" />}
       </header>
 
@@ -73,23 +77,37 @@ const external = d.next_step.href.startsWith("https://");
       )}
 
       {d.type === "training" && (prev || next) && (
-        <nav aria-label="Lessons in this series" class="cluster" data-pagefind-ignore>
+        <div role="group" aria-label="Lessons in this series" class="cluster" data-pagefind-ignore>
           {prev && <a class="btn btn--secondary" href={itemUrl(prev.id)}>Previous: {prev.data.title}</a>}
           {next && <a class="btn btn--secondary" href={itemUrl(next.id)}>Next: {next.data.title}</a>}
-        </nav>
+        </div>
       )}
 
-      <p data-pagefind-ignore>
+      <p class="next-step" data-pagefind-ignore>
         <a class="btn btn--primary" href={d.next_step.href} rel={external ? "noopener noreferrer" : undefined} target={external ? "_blank" : undefined}>{d.next_step.label}{external && <span class="sr-only"> (opens in a new tab)</span>}</a>
       </p>
-
-      {related.length > 0 && (
-        <section class="stack" aria-labelledby="rel-h" data-pagefind-ignore>
-          <h2 id="rel-h">Related</h2>
-          <div class="stack">{related.map((r: any) => <ItemCard item={r} />)}</div>
-        </section>
-      )}
     </article>
   </div>
+
+  {related.length > 0 && (
+    <div class="container container--wide related-block" data-pagefind-ignore>
+      <section aria-labelledby="rel-h">
+        <h2 class="section-title" id="rel-h">Related</h2>
+        <div class="card-grid">{related.map((r: any) => <ItemCard item={r} />)}</div>
+      </section>
+    </div>
+  )}
   <script>import "../../scripts/item.js";</script>
 </Base>
+
+<style>
+  .item-page { padding-top: var(--space-4); }
+  .item-page > p:first-child { margin-bottom: var(--space-5); }
+  .item-title { font-size: var(--text-display-2); font-weight: var(--weight-light); line-height: var(--leading-display); letter-spacing: -0.02em; }
+  /* Reading column: 65ch, centred inside the container (header and grids may be wider). */
+  .item-page .prose { font-size: max(1.0625rem, var(--text-body)); line-height: var(--leading-prose); margin-inline: auto; }
+  .next-step .btn { width: 100%; }
+  @media (min-width: 37.5rem) { .next-step .btn { width: auto; } }
+  .related-block { padding-block: var(--space-12) var(--space-4); }
+  .related-block .section-title { margin-bottom: var(--space-6); }
+</style>

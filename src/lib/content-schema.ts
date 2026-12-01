@@ -9,6 +9,8 @@ const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "lowercase words joine
 
 const shared = {
   title: z.string().min(3).max(90),
+  // Optional: a word or phrase inside `title` that the item page shows in italic (editorial headline). Never changes the title.
+  title_em: z.string().min(1).max(60).optional(),
   slug,
   summary: z.string().min(20).max(160),
   outcome: z.string().min(10).max(200),
@@ -27,14 +29,21 @@ const shared = {
 };
 
 const heroNeedsAlt = (d: { hero_image?: string; hero_alt?: string }) => !d.hero_image || (!!d.hero_alt && d.hero_alt.length > 0);
+const titleEmInTitle = (d: { title: string; title_em?: string }) => !d.title_em || d.title.includes(d.title_em);
+const titleEmIssue = { message: "title_em must be a word or phrase that appears inside title", path: ["title_em"] };
 const heroAltIssue = { message: "hero_alt is required when hero_image is set", path: ["hero_alt"] };
 
-export const blogSchema = z.object({ type: z.literal("blog"), ...shared, author: z.string() }).strict().refine(heroNeedsAlt, heroAltIssue);
+export const blogSchema = z
+  .object({ type: z.literal("blog"), ...shared, author: z.string() })
+  .strict()
+  .refine(heroNeedsAlt, heroAltIssue)
+  .refine(titleEmInTitle, titleEmIssue);
 
 export const articleSchema = z
   .object({ type: z.literal("article"), ...shared, sources: z.array(z.string().url()).default([]) })
   .strict()
-  .refine(heroNeedsAlt, heroAltIssue);
+  .refine(heroNeedsAlt, heroAltIssue)
+  .refine(titleEmInTitle, titleEmIssue);
 
 export const trainingSchema = z
   .object({
@@ -46,7 +55,8 @@ export const trainingSchema = z
     review_after_days: z.array(z.number().int().positive()).default([2, 7, 30]),
   })
   .strict()
-  .refine(heroNeedsAlt, heroAltIssue);
+  .refine(heroNeedsAlt, heroAltIssue)
+  .refine(titleEmInTitle, titleEmIssue);
 
 export const resourceSchema = z
   .object({
@@ -60,6 +70,7 @@ export const resourceSchema = z
   })
   .strict()
   .refine(heroNeedsAlt, heroAltIssue)
+  .refine(titleEmInTitle, titleEmIssue)
   .refine((d) => d.file.endsWith(`.${d.file_type}`), { message: "file extension must match file_type", path: ["file"] });
 
 export type ContentFolder = "blog" | "articles" | "trainings" | "resources";

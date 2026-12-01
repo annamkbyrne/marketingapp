@@ -6,9 +6,15 @@ const items = await getAllItems();
 const types = ["all", "blog", "article", "training", "resource"] as const;
 ---
 <Base title="Library" description="Articles, trainings, blog posts and downloads.">
-  <div class="container stack" id="library" style="--stack-gap: var(--space-6)">
-    <h1>Library</h1>
+  <section class="hero hero--cool hero--compact" aria-labelledby="library-h1">
+    <div class="hero__inner">
+      <p class="hero__kicker">Library</p>
+      <h1 class="hero__title" id="library-h1" tabindex="-1">Find your next <em>step</em></h1>
+      <p class="hero__lede">Articles, blog posts, trainings and downloads. Search, or pick a type.</p>
+    </div>
+  </section>
 
+  <div class="container container--wide library-body stack" id="library" style="--stack-gap: var(--space-6)">
     <!-- Search and filters need JavaScript: they stay hidden until library.js turns them on. The full list below works without it. -->
     <form class="stack" id="library-tools" role="search" hidden>
       <div class="field">
@@ -16,10 +22,10 @@ const types = ["all", "blog", "article", "training", "resource"] as const;
         <input class="input" id="library-q" name="q" type="search" autocomplete="off" />
         <p class="field__hint" id="library-hint">Search index loads when you start typing.</p>
       </div>
-      <fieldset class="chips">
+      <fieldset class="tags">
         <legend class="label">Type</legend>
         {types.map((t, i) => (
-          <label class="chip">
+          <label class="tag">
             <input class="visually-hidden" type="radio" name="type" value={t} checked={i === 0} />
             <span>{t === "all" ? "All" : TYPE_LABEL[t]}</span>
           </label>
@@ -30,14 +36,19 @@ const types = ["all", "blog", "article", "training", "resource"] as const;
 
     {items.length === 0
       ? <p class="muted">No items yet. Check back soon.</p>
-      : <div class="stack" id="library-list">{items.map((i) => <ItemCard item={i} headingLevel="h2" />)}</div>}
-    <p id="library-empty" class="muted" hidden>Nothing matches. Clear the filters or try another word.</p>
+      : <div class="card-grid" id="library-list">{items.map((i) => <ItemCard item={i} headingLevel="h2" />)}</div>}
+    <div id="library-empty" class="card empty-box" hidden>
+      <p class="muted">Nothing matches. Clear the filters or try another word.</p>
+      <p><button class="btn btn--secondary" type="button" id="library-clear">Clear filters</button></p>
+    </div>
   </div>
   <script>import "../../scripts/library.js";</script>
 </Base>
 
 <style>
-  /* Layout of the fieldset only; the chip look (and its forced-colors cue) is the shared .chip in components.css. */
-  .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
-  .chips .label { flex-basis: 100%; padding: 0; }
+  .library-body { padding-block: var(--space-8) var(--space-4); }
+  /* Layout of the fieldset only; the tag look (selected check, focus ring) is the shared .tag in components.css. */
+  .tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .tags .label { flex-basis: 100%; padding: 0; }
+  .empty-box { display: grid; gap: var(--space-3); max-width: 40rem; }
 </style>

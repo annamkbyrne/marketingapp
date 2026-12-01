@@ -28,6 +28,19 @@ if (tools && list) {
   tools.addEventListener("submit", (e) => e.preventDefault());
   tools.addEventListener("change", (e) => { if (e.target.name === "type") { type = e.target.value; render(); } });
 
+  // Home and footer links open /library/?type=training with that tag already selected. Unknown values fall back to All.
+  // render() announces the count once through #live-status.
+  const wanted = new URLSearchParams(location.search).get("type");
+  const radio = wanted && wanted !== "all" ? tools.querySelector(`input[name="type"][value="${CSS.escape(wanted)}"]`) : null;
+  if (radio) { radio.checked = true; type = radio.value; render(); }
+
+  document.getElementById("library-clear")?.addEventListener("click", () => {
+    q.value = ""; hits = null; type = "all";
+    tools.querySelector('input[name="type"][value="all"]').checked = true;
+    render();
+    q.focus();
+  });
+
   let loading = null;
   const load = () => (loading ||= start());
   const start = async () => {

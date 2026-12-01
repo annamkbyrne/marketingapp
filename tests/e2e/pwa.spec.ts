@@ -32,12 +32,12 @@ test.describe("installability", () => {
     for (const icon of m.icons) expect((await request.get(icon.src)).status(), icon.src).toBe(200);
   });
 
-  test("the service worker is version v2 and its shell cache holds the offline page", async ({ page }) => {
+  test("the service worker is version v3 and its shell cache holds the offline page", async ({ page }) => {
     await page.goto("/");
     await waitForControlledPage(page);
     const keys = await page.evaluate(() => caches.keys());
-    expect(keys).toContain("shell-v2");
-    const shell = await page.evaluate(async () => (await (await caches.open("shell-v2")).keys()).map((r) => new URL(r.url).pathname));
+    expect(keys).toContain("shell-v3");
+    const shell = await page.evaluate(async () => (await (await caches.open("shell-v3")).keys()).map((r) => new URL(r.url).pathname));
     expect(shell).toEqual(expect.arrayContaining(["/", "/library/", "/offline/"]));
   });
 });
@@ -47,10 +47,10 @@ test.describe("offline", () => {
     await page.goto("/");
     await waitForControlledPage(page);
     await page.goto("/library/");
-    await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
     await context.setOffline(true);
     await page.reload();
-    await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
     await expect(page.locator("#library-list .card").first()).toBeVisible();
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

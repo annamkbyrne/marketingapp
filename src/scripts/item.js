@@ -23,3 +23,9 @@ if (note) {
 if ("serviceWorker" in navigator) {
   for (const b of document.querySelectorAll("[data-save-offline]")) b.hidden = false;
 }
+
+// Remember the last opened training lesson on this device, for the Home "Continue where you left off" card.
+const lesson = document.querySelector("[data-last-lesson]");
+if (lesson) {
+  try { localStorage.setItem("sj-last-lesson", lesson.dataset.lastLesson); } catch { /* storage blocked: Home shows Start here */ }
+}

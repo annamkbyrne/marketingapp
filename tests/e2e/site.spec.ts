@@ -60,7 +60,7 @@ test.describe("navigation", () => {
     const tabs = page.getByRole("navigation", { name: "Main" });
     await tabs.getByRole("link", { name: "Library" }).click();
     await expect(page).toHaveURL(/\/library\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
     await tabs.getByRole("link", { name: "Resources" }).click();
     await expect(page).toHaveURL(/\/resources\/$/);
     await page.getByRole("navigation", { name: "Secondary" }).getByRole("link", { name: "How it works" }).click();
@@ -145,7 +145,7 @@ test.describe("library search under the real CSP", () => {
 
   test("the type chips filter the list", async ({ page }) => {
     await page.goto("/library/");
-    await page.locator("label.chip", { hasText: "Training" }).click();
+    await page.locator("label.tag", { hasText: "Training" }).click();
     await expect(page.locator("#live-status")).toHaveText("2 results");
   });
 });

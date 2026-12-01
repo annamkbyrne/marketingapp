@@ -1,10 +1,39 @@
 ---
-// Renders Penn's src/guide/guide.md. If that file is missing the build fails here: Penn writes it in parallel.
+// Renders Penn's src/guide/guide.md. The page header (kicker, h1, lede) is the editorial header below, so guide.md
+// starts at its first h2. If that file is missing the build fails here. The "Jump to a step" row is built from its h2s.
 import Base from "../layouts/Base.astro";
-import { Content } from "../guide/guide.md";
+import { Content, getHeadings } from "../guide/guide.md";
+const steps = getHeadings().filter((h: { depth: number }) => h.depth === 2) as { slug: string; text: string }[];
 ---
 <Base title="Guide" description="Set up and deploy your own Solo Journal, step by step.">
-  <div class="container">
+  <section class="hero hero--warm hero--compact" aria-labelledby="guide-h1">
+    <div class="hero__inner">
+      <p class="hero__kicker">Guide</p>
+      <h1 class="hero__title" id="guide-h1" tabindex="-1">Set it up, <em>step</em> by step</h1>
+      <p class="hero__lede">Set up and deploy your own Solo Journal, step by step.</p>
+    </div>
+  </section>
+
+  <div class="container guide-body">
+    <section aria-labelledby="jump-h" class="stack" style="--stack-gap: var(--space-3)">
+      <p class="card__kicker" id="jump-h">Jump to a step</p>
+      <ul class="cluster jump-list" aria-labelledby="jump-h">
+        {steps.map((h) => <li><a class="tag" href={`#${h.slug}`}>{h.text}</a></li>)}
+      </ul>
+    </section>
     <div class="prose"><Content /></div>
   </div>
+
+  <section class="section-band section-band--cool" aria-labelledby="guide-band">
+    <div class="section-band__inner">
+      <h2 class="section-title" id="guide-band">All set up?</h2>
+      <p>Open Agents and say hello.</p>
+      <p class="section-band__actions"><a class="btn btn--primary" href="/agents/">Open Agents</a></p>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .guide-body { display: grid; gap: var(--space-8); padding-block: var(--space-8) 0; }
+  .jump-list { margin: 0; padding: 0; list-style: none; }
+</style>

@@ -2,39 +2,73 @@
 import Base from "../layouts/Base.astro";
 ---
 <Base title="How it works" description="What The Solo Journal is and how its AI agents change it safely.">
-  <div class="container stack" style="--stack-gap: var(--space-6)">
-    <h1>How it works</h1>
-    <p>The Solo Journal is a phone-friendly app for your library of articles, trainings and downloads. It comes with a team of AI agents that help you write and update it. You stay in charge of every change.</p>
+  <section class="hero hero--warm hero--compact" aria-labelledby="how-h1">
+    <div class="hero__inner">
+      <p class="hero__kicker">How it works</p>
+      <h1 class="hero__title" id="how-h1" tabindex="-1">You stay in <em>charge</em> of every change</h1>
+      <p class="hero__lede">The Solo Journal is a phone-friendly app for your library of articles, trainings and downloads. It comes with a team of AI agents that help you write and update it. You stay in charge of every change.</p>
+    </div>
+  </section>
 
-    <section class="stack" aria-labelledby="s1">
-      <h2 id="s1">A simple app that works offline</h2>
-      <p>The Solo Journal is a static web app. That means every page is built ahead of time, so it opens fast and works with weak signal. You can add it to your phone's home screen and it behaves like any other app.</p>
+  <div class="container how-body">
+    <section class="how-step" aria-labelledby="s1">
+      <span class="how-step__num" aria-hidden="true">1</span>
+      <div class="stack">
+        <h2 id="s1">A simple app that works offline</h2>
+        <p>The Solo Journal is a static web app. That means every page is built ahead of time, so it opens fast and works with weak signal. You can add it to your phone's home screen and it behaves like any other app.</p>
+      </div>
     </section>
-    <section class="stack" aria-labelledby="s2">
-      <h2 id="s2">Agents with their own jobs</h2>
-      <p>Each agent is a specialist, like an editor, a designer or a security reviewer. Each one has its own AI model, its own personality and its own folder of reference notes to read first. Open the <a href="/agents/">Agents tab</a> to see who is on the team and chat with any of them.</p>
+    <section class="how-step" aria-labelledby="s2">
+      <span class="how-step__num" aria-hidden="true">2</span>
+      <div class="stack">
+        <h2 id="s2">Agents with their own jobs</h2>
+        <p>Each agent is a specialist, like an editor, a designer or a security reviewer. Each one has its own AI model, its own personality and its own folder of reference notes to read first. Open the <a href="/agents/">Agents tab</a> to see who is on the team and chat with any of them.</p>
+      </div>
     </section>
-    <section class="stack" aria-labelledby="s3">
-      <h2 id="s3">You approve every change</h2>
-      <p>Agents never change the site on their own. The steps are always the same:</p>
-      <ol class="prose">
-        <li>An agent proposes a change.</li>
-        <li>You see exactly what would change, line by line.</li>
-        <li>You tap Approve, or Send back.</li>
-        <li>Approve saves the change to GitHub.</li>
-        <li>GitHub tells Netlify, and Netlify updates the site in about a minute.</li>
-      </ol>
-      <p>If something is wrong, you can roll back to the last version from Netlify.</p>
+    <section class="how-step" aria-labelledby="s3">
+      <span class="how-step__num" aria-hidden="true">3</span>
+      <div class="stack">
+        <h2 id="s3">You approve every change</h2>
+        <p>Agents never change the site on their own. The steps are always the same:</p>
+          <ol class="prose">
+            <li>An agent proposes a change.</li>
+            <li>You see exactly what would change, line by line.</li>
+            <li>You tap Approve, or Send back.</li>
+            <li>Approve saves the change to GitHub.</li>
+            <li>GitHub tells Netlify, and Netlify updates the site in about a minute.</li>
+          </ol>
+          <p>If something is wrong, you can roll back to the last version from Netlify.</p>
+      </div>
     </section>
-    <section class="stack" aria-labelledby="s4">
-      <h2 id="s4">Only you can sign in to Agents</h2>
-      <p>The Agents area asks you to sign in with Supabase, using your email and password or your Google account. Only accounts marked as super admin get in. Everyone else sees a short "not authorized" message and nothing else.</p>
+    <section class="how-step" aria-labelledby="s4">
+      <span class="how-step__num" aria-hidden="true">4</span>
+      <div class="stack">
+        <h2 id="s4">Only you can sign in to Agents</h2>
+        <p>The Agents area asks you to sign in with Supabase, using your email and password or your Google account. Only accounts marked as super admin get in. Everyone else sees a short "not authorized" message and nothing else.</p>
+      </div>
     </section>
-    <section class="stack" aria-labelledby="s5">
-      <h2 id="s5">Your secrets stay secret</h2>
-      <p>Passwords and keys are never written into the app or into GitHub. They live only in Netlify's environment variables, where just the server code can read them. Your phone never sees them.</p>
+    <section class="how-step" aria-labelledby="s5">
+      <span class="how-step__num" aria-hidden="true">5</span>
+      <div class="stack">
+        <h2 id="s5">Your secrets stay secret</h2>
+        <p>Passwords and keys are never written into the app or into GitHub. They live only in Netlify's environment variables, where just the server code can read them. Your phone never sees them.</p>
+      </div>
     </section>
-
-    <p>Ready to set it up? <a href="/guide/">Read the Guide.</a> See every link the project uses on the <a href="/resources/">Resources page</a>.</p>
   </div>
+
+  <section class="section-band section-band--cool" aria-labelledby="how-band">
+    <div class="section-band__inner">
+      <h2 class="section-title" id="how-band">Ready to set it up?</h2>
+      <p class="section-band__actions">
+        <a class="btn btn--primary" href="/guide/">Read the Guide</a>
+        <a class="btn btn--secondary" href="/resources/">See every link on the Resources page</a>
+      </p>
+    </div>
+  </section>
 </Base>
+
+<style>
+  .how-body { display: grid; gap: var(--space-10); padding-block: var(--space-10) 0; }
+  .how-step { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: start; max-width: 65ch; }
+  .how-step__num { font-family: var(--font-display); font-size: var(--text-display-2); font-weight: var(--weight-light); line-height: 1; min-width: 1.2ch; }
+</style>

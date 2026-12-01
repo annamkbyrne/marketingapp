@@ -1,7 +1,3 @@
-# Guide
-
-Set up and deploy your own Solo Journal, step by step.
-
 This guide is for the site owner. Each step has one action. Do them in order. Full detail for steps 4, 5 and 7 is in the [Supabase setup guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/supabase-setup.md) and the [deploy and rollback guide](https://github.com/annamkbyrne/marketingapp/blob/main/docs/guides/deploy-and-rollback.md), both in the repo on GitHub.
 
 ## Before you start

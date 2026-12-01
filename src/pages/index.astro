@@ -1,42 +1,151 @@
 ---
+// Home: editorial magazine layout (Wren, "Home (/) in order"). Everything is built at build time; home.js only swaps in
+// "Continue" for a returning client. The Get the app band follows html[data-install-state] from public/scripts/pwa.js.
 import Base from "../layouts/Base.astro";
 import ItemCard from "../components/ItemCard.astro";
-import { getAllItems } from "../lib/content";
-const items = await getAllItems();
-const latest = items.slice(0, 3);
+import { getAllItems, itemUrl, kicker, TYPE_PLURAL, type Item } from "../lib/content";
+
+const items = await getAllItems(); // newest first
+const trainings = items.filter((i) => i.type === "training");
+const firstTraining = [...trainings].sort((a, b) => a.data.published.getTime() - b.data.published.getTime() || a.id.localeCompare(b.id))[0];
+const seriesLessons = firstTraining
+  ? trainings.filter((i) => i.data.series === firstTraining.data.series).sort((a, b) => a.data.lesson - b.data.lesson)
+  : [];
+
+// Start here: lesson 1 of the earliest series, the newest article, the newest download. Skip any that do not exist.
+const startItems = [seriesLessons[0], items.find((i) => i.type === "article"), items.find((i) => i.type === "resource")].filter(Boolean) as Item[];
+const startIds = new Set(startItems.map((i) => i.id));
+const latest = items.filter((i) => !startIds.has(i.id)).slice(0, 6);
+const bandTrainings = seriesLessons.slice(0, 2);
+const downloads = items.filter((i) => i.type === "resource").slice(0, 3);
+
+const types = [
+  { type: "article", label: TYPE_PLURAL.article }, { type: "blog", label: TYPE_PLURAL.blog },
+  { type: "training", label: TYPE_PLURAL.training }, { type: "resource", label: TYPE_PLURAL.resource },
+];
 ---
 <Base title="The Solo Journal">
-  <div class="container stack" style="--stack-gap: var(--space-8)">
-    <section class="stack" aria-labelledby="hero">
-      <h1 id="hero">The Solo Journal</h1>
-      <p class="hero-tagline">Resources and tools to help you create a profitable business</p>
-      <p class="muted">Articles, trainings and downloads you can use on your phone, even without signal.</p>
-      <p class="cluster">
+  <section class="hero hero--warm" aria-labelledby="hero">
+    <div class="hero__inner">
+      <p class="hero__kicker">The Solo Journal</p>
+      <h1 class="hero__title" id="hero" tabindex="-1">Build a business that <em>pays</em> you well</h1>
+      <p class="hero__lede">Resources and tools to help you create a profitable business</p>
+      <p>Articles, trainings and downloads you can use on your phone, even without signal.</p>
+      <p class="hero__actions">
         <a class="btn btn--primary" href="/library/">Browse the library</a>
         <a class="btn btn--secondary" href="/how-it-works/">How it works</a>
       </p>
-    </section>
+    </div>
+  </section>
 
-    <section class="stack" aria-labelledby="new">
-      <h2 id="new">New this week</h2>
-      {latest.length === 0
-        ? <p class="muted">Nothing here yet. New items will show up as they're published.</p>
-        : <div class="stack">{latest.map((i) => <ItemCard item={i} />)}</div>}
-    </section>
+  <p class="sr-only" role="status" id="home-status"></p>
 
-    <section class="stack" aria-labelledby="start">
-      <h2 id="start">Start here</h2>
-      <ul class="tiles">
-        <li class="card"><h3 class="card__title"><a class="card__link" href="/library/">Library</a></h3><p class="card__summary">Read, learn and download from the library</p></li>
-        <li class="card"><h3 class="card__title"><a class="card__link" href="/resources/">Resources</a></h3><p class="card__summary">Find the links and docs this app is built on</p></li>
-        <li class="card"><h3 class="card__title"><a class="card__link" href="/how-it-works/">How it works</a></h3><p class="card__summary">See how the app and its agents work</p></li>
+  <div class="container container--wide home-block home-block--tight">
+    <nav aria-label="Browse by type">
+      <ul class="type-row">
+        {types.map((t) => <li><a href={`/library/?type=${t.type}`}>{t.label}</a></li>)}
       </ul>
+    </nav>
+  </div>
+
+  {startItems.length > 0 && (
+    <div class="container container--wide home-block" id="start-block">
+      <section aria-labelledby="start">
+        <h2 class="section-title" id="start">Start here</h2>
+        <div class="card-grid">{startItems.map((i) => <ItemCard item={i} />)}</div>
+      </section>
+    </div>
+  )}
+
+  {trainings.length > 0 && (
+    <div class="container container--wide home-block" id="continue-block" hidden>
+      <section aria-labelledby="continue">
+        <h2 class="section-title" id="continue">Continue where you left off</h2>
+        {trainings.map((i) => (
+          <article class="card card--article continue-card" data-continue-slug={i.id} hidden>
+            <p class="card__kicker">{kicker(i)}</p>
+            <h3 class="card__title">{i.data.title}</h3>
+            <p><a class="btn btn--primary" href={itemUrl(i.id)}>Continue lesson {i.data.lesson}: {i.data.title}</a></p>
+          </article>
+        ))}
+      </section>
+    </div>
+  )}
+
+  <div class="container container--wide home-block">
+    <section aria-labelledby="latest">
+      {latest.length === 0
+        ? (<>
+            <h2 class="section-title" id="latest">Latest</h2>
+            <p class="muted">Nothing here yet. New items will show up as they're published.</p>
+          </>)
+        : (<>
+            <h2 class="section-title" id="latest">Latest</h2>
+            <div class="card-grid">{latest.map((i) => <ItemCard item={i} />)}</div>
+            <p class="see-all"><a class="see-all__link" href="/library/">See the whole library</a></p>
+          </>)}
     </section>
   </div>
+
+  <section class="section-band section-band--warm" aria-labelledby="mission">
+    <div class="section-band__inner">
+      <h2 class="card__kicker" id="mission">Trainings</h2>
+      <p class="section-band__statement">I want you to finish every page knowing your <em>next step</em>. Short lessons, plain words, and tools you can use today.</p>
+      {bandTrainings.length > 0 && <div class="card-grid">{bandTrainings.map((i) => <ItemCard item={i} />)}</div>}
+      <p class="section-band__actions">
+        {bandTrainings.length > 0
+          ? <a class="btn btn--primary" href="/library/?type=training">See all trainings</a>
+          : <a class="btn btn--primary" href="/library/">Browse the library</a>}
+      </p>
+    </div>
+  </section>
+
+  {downloads.length > 0 && (
+    <div class="container container--wide home-block">
+      <section aria-labelledby="downloads">
+        <h2 class="section-title" id="downloads">Free downloads</h2>
+        <div class="card-grid">{downloads.map((i) => <ItemCard item={i} showFile />)}</div>
+        <p class="see-all"><a class="see-all__link" href="/library/?type=resource">See all downloads</a></p>
+      </section>
+    </div>
+  )}
+
+  <!-- Get the app: two versions, switched by html[data-install-state] (CSS only). Without JavaScript the "Ready" version shows. -->
+  <section class="section-band section-band--cool band-app" aria-labelledby="app-title">
+    <div class="section-band__inner">
+      <h2 class="section-title" id="app-title">Get the app</h2>
+      <p>Keep The Solo Journal on your phone. It opens fast and your saved items work without signal.</p>
+      <p class="section-band__actions">
+        <button class="btn btn--primary" type="button" data-install-button hidden>Install the app</button>
+        <button class="btn btn--primary" type="button" data-install-how="ios" data-open-install-sheet hidden>Show me how</button>
+        <a class="btn btn--secondary" href="/library/">Browse the library</a>
+        <button class="btn btn--secondary" type="button" data-install-how="ios" data-install-dismiss hidden>Not now</button>
+      </p>
+    </div>
+  </section>
+  <section class="section-band section-band--cool band-ready" aria-labelledby="ready-title">
+    <div class="section-band__inner">
+      <h2 class="section-title" id="ready-title">Ready when you are</h2>
+      <p>Pick one thing from the library and start there.</p>
+      <p class="section-band__actions"><a class="btn btn--primary" href="/library/" data-install-fallback>Browse the library</a></p>
+    </div>
+  </section>
+  <script>import "../scripts/home.js";</script>
 </Base>
 
-<style>
-  .hero-tagline { font-size: var(--text-title3); font-weight: var(--weight-semibold); }
-  .tiles { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-  .tiles .card { display: grid; gap: var(--space-1); }
+<style is:global>
+  .home-block { padding-block: var(--space-10) var(--space-4); }
+  .home-block--tight { padding-block: var(--space-6) 0; }
+  .home-block .section-title { margin-bottom: var(--space-6); }
+  .type-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin: 0; padding: 0; list-style: none; }
+  .type-row a {
+    display: inline-flex; align-items: center; min-height: var(--target-min);
+    color: var(--color-text); font-weight: var(--weight-semibold); text-underline-offset: 0.25em;
+  }
+  .see-all { margin-top: var(--space-6); }
+  .see-all__link { display: inline-flex; align-items: center; min-height: var(--target-min); color: var(--color-text); font-weight: var(--weight-semibold); }
+  .continue-card { max-width: 40rem; }
+  .band-app { display: none; }
+  html[data-install-state="available"] .band-app { display: block; }
+  html[data-install-state="available"] .band-ready { display: none; }
 </style>
