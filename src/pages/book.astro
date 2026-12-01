@@ -17,16 +17,16 @@ const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
       <h1 class="hero__title" id="book-h1" tabindex="-1">Twenty minutes, and one <em>clear</em> next step</h1>
       <p class="hero__lede">A free call to look at where you are with your offer, and to work out what to do next. You don't need it all figured out.</p>
       <div class="hero__actions">
-        {bookingOpen ? <BookButton /> : <span class="tag">Booking opens soon</span>}
+        {bookingOpen ? <BookButton describedby="book-note-hero" /> : <span class="tag">Booking opens soon</span>}
       </div>
       {bookingOpen && (
-        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.{/* TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. */}</p>
+        <p class="book-note" id="book-note-hero" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.{/* TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. */}</p>
       )}
       {/* TODO(owner): a fallback contact (for example an email address) for when the scheduler fails */}
     </div>
   </section>
 
-  <p class="sr-only" role="status" id="book-status"></p>
+  <p class="sr-only" role="status" aria-live="polite" id="book-status"></p>
 
   <div class="container book-body">
     <section aria-labelledby="book-who">
@@ -84,8 +84,8 @@ const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
       <div class="section-band__inner">
         <h2 class="section-title" id="book-band">Ready to talk it through?</h2>
         <p>It's free, it takes 20 minutes, and you can come as you are.</p>
-        <p class="section-band__actions"><BookButton /></p>
-        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.</p>
+        <p class="section-band__actions"><BookButton describedby="book-note-band" /></p>
+        <p class="book-note" id="book-note-band" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.</p>
       </div>
     </section>
   ) : (
@@ -110,5 +110,6 @@ const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
   .book-body .panel--outcome { max-width: 65ch; }
   .book-body h3 { margin-top: var(--space-4); }
   .book-prep li { padding-block: var(--space-1); }
+  .book-prep a { padding-block: 0.25rem; }
   .book-note { max-width: 38rem; margin-block: var(--space-2) 0; }
 </style>

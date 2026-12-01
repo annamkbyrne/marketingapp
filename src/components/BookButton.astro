@@ -2,6 +2,7 @@
 // The scheduler button (hero and closing band use this same component). A real link: same tab, no target.
 // Only rendered when booking is open. The sr-only hint is added only when the link leaves this site.
 import { BOOKING_URL, bookingIsExternal } from "../lib/site";
+const { describedby } = Astro.props as { describedby?: string };
 const external = bookingIsExternal(Astro.site ? Astro.site.origin : Astro.url.origin);
 ---
-<a class="btn btn--primary" href={BOOKING_URL} data-book-cta>Book your free 20-minute call{external && <span class="sr-only"> (opens booking site)</span>}</a>
+<a class="btn btn--primary" href={BOOKING_URL} aria-describedby={describedby} data-book-cta>Book your free 20-minute call{external && <span class="sr-only"> (opens booking site)</span>}</a>
