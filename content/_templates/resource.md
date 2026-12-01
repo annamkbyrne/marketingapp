@@ -27,5 +27,21 @@ takeaways:                      # 3 to 5, each up to 160 chars
 # hero_image: /images/example.jpg   # optional
 # hero_alt: Describe the image      # REQUIRED if hero_image is set
 ---
-Two or three lines: how to use the file (print it or fill it in on your phone)
-and what to do with it once it is done.
+<!-- House style: docs/content-plan.md. Delete these comments (keep TODO(owner) ones until filled). Keep it short; the file does the work. -->
+
+Opening: one or two sentences naming the problem this page solves, in the client's words.
+
+## How to use it
+
+- **Print it or fill it in on your phone.** Say what to have ready (for example, your last three client notes).
+- **Work top to bottom.** Say which section matters most and why.
+
+## What to do with the finished page
+
+One sentence on who to show it to or where to use it.
+
+## The one thing I'd leave you with
+
+One sentence of advice, then one sentence on the payoff.
+
+Next: [the same action as the next_step label].

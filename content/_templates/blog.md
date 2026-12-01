@@ -23,5 +23,24 @@ takeaways:                      # 3 to 5, each up to 160 chars
 # hero_image: /images/example.jpg   # optional
 # hero_alt: Describe the image      # REQUIRED if hero_image is set
 ---
-Write the post here. Short paragraphs. Second person. End with the next step.
-Use `TODO(owner): ...` where only the owner can supply a real example.
+<!-- House style: docs/content-plan.md. Delete these comments (keep TODO(owner) ones until filled). -->
+<!-- Title = a payoff headline. Summary = a one-line dek that names the shift. Don't repeat either here. -->
+
+Opening: name the reader's pain or temptation in the first 1 to 2 sentences. Then say who is talking and why they know, in your own voice. <!-- TODO(owner): confirm this is true for you --> Then one line promising what follows.
+
+## An idea-style heading that makes the point
+
+Short paragraphs of 1 to 3 sentences. First person for your story, second person for the reader's move.
+
+- **Bold lead-in.** What to do, how, and why it works, in 1 to 2 sentences.
+- **Bold lead-in.** <!-- TODO(owner): add your real story or a real client or peer tip here -->
+
+## A second idea-style heading
+
+Only use a number if it has a named, linked source. Otherwise make the point in words.
+
+## The one thing I'd leave you with
+
+One sentence of advice, then one sentence on the payoff.
+
+Next: [the same action as the next_step label].

@@ -7,7 +7,7 @@ Site tagline: **Resources and tools to help you create a profitable business**
 ## Rules for every item
 
 - Library content is `access: public` in v1, so every item must pass Google's people-first questions (first-hand expertise, complete enough to act on, worth bookmarking).
-- No invented testimonials, client results, statistics or case studies. Where the owner's real example is needed, write `TODO(owner): <what is needed>` in the body. Never in front matter.
+- No invented testimonials, client results, statistics or case studies. Where the owner's real example is needed, write `<!-- TODO(owner): <what is needed> -->` in the body (an HTML comment, see House style). Never in front matter. Older drafts that use plain `TODO(owner):` text should move to the comment form.
 - Exactly one `next_step` per item. `href` starts with `/` or `https://`. Internal links look like `/library/<slug>/`.
 - `summary` 20 to 160 characters. `outcome` 10 to 200 and states a result. `takeaways` 3 to 5, each up to 160. `topics` 1 to 5. `related` up to 6 existing slugs. `minutes` is a whole number.
 - Dates: `published: 2026-12-01` for all launch items (Hazel may adjust to the real publish date).
@@ -233,14 +233,172 @@ The owner's voice: warm, direct, practical. Short sentences. Second person ("you
 | Name the source in the text when you use a fact. | "Studies show..." with no source. |
 
 Style rules:
-- Titles say what the reader gets. Sentence case.
-- Headings are plain: "Step 1: Name the result".
 - Use "you" and "I" (the owner). Avoid "we" unless it means the owner and the client working together.
 - Numbers: only ones the owner or a cited source supplies. Say where they come from.
-- Summaries state the benefit in one sentence and never repeat the title.
-- Avoid: "unlock", "game-changer", "supercharge", "effortless", "guaranteed", "passive income".
-- Where the owner's real experience is needed, write `TODO(owner): <specific thing>` and keep the rest of the draft useful.
+- Avoid: "unlock", "game-changer", "supercharge", "effortless", "guaranteed", "passive income". (Banned because they promise more than we can show.)
+- Where the owner's real experience is needed, write the marker in the House style section below and keep the rest of the draft useful.
+- Headlines, summaries and section headings follow the House style below. Where it differs from a rule above, the House style wins.
+
+## House style (2026-12-01)
+
+Goal: every piece reads like a confident, warm, practical expert talking to one solo business owner, and is easy to scan on a phone. This is the standard for every item, including drafts agents propose in the console. It was drawn from what makes a well-loved small-business blog work (promise a payoff, name the pain, give concrete how-to, close with one piece of advice). Write everything originally, in the owner's voice. Never reuse another site's sentences, titles, structure word for word, names or brand.
+
+### Hard rules (these never bend)
+
+1. **No invented facts.** No made-up statistics, studies, sources, testimonials, client results, named people, founders or quotes. No "47 owners told us".
+2. **Evidence is real and linked.** Use a number only if the owner supplied it or it comes from a real source you can link (the sources in `docs/01-use-case-and-content-model.md` and `knowledge/content-strategist/docs/` are already checked). Name the source in the sentence, then add the full URL to `sources` on articles. No source, no number: make the point in words.
+3. **Real voices are placeholders until supplied.** Write `<!-- TODO(owner): add a real client or peer tip here -->`. When a sentence states a personal fact ("I used to charge by the hour"), add `<!-- TODO(owner): confirm this is true for you -->` right after it.
+4. **One outcome, one next step.** Every item keeps its `outcome` and ends with exactly one `next_step`.
+5. **Plain Markdown only.** No raw HTML. The only allowed HTML is the TODO comments above. Keep paragraphs to 1 to 3 sentences.
+
+### The parts, in order
+
+| Part | Where | What good looks like |
+|---|---|---|
+| Headline | `title` (3-90 chars) | Promises a payoff the reader wants. Specific and a little bold. |
+| Dek | `summary` (20-160 chars) | One line that names the shift. Does not repeat the title. |
+| Opening | first 1 to 2 sentences of the body | Names the reader's pain or temptation. Then who is talking and why they can say it. Then a one-line promise of what follows. |
+| Sections | `##` headings | Phrased as ideas, not labels. |
+| Tips | bullets inside sections | **Bold lead-in.** 1 to 2 sentences: what to do, how, why it works. |
+| Evidence | in the text | Real, named, linked. See rule 2. |
+| Close | last section | "The one thing I'd leave you with", then the single next step. |
+
+The page shows the title and summary from front matter, so the body does not repeat them. Start the body with the opening paragraph. Use `##` for sections and `###` only if you must.
+
+### Headline formulas
+
+Sentence case. Benefit first. Use `title_em` (optional, must be a phrase inside the title) to italicise the key word if the design uses it.
+
+| Formula | Example shape |
+|---|---|
+| The key to [result]: [how] | "The key to a fair price: start with the result" |
+| The [method] I use to [result] | "The pricing check I use before I quote anyone" |
+| How to [do the thing] without [the pain] | "How to raise your prices without losing your best clients" |
+| [Number] ways/tips to [result] | "5 ways to make your offer easier to say yes to" (only if the body really has that many) |
+| [Pain or myth]: [what to do instead] | "Discounting isn't kindness: what to offer instead" |
+
+Check: would a tired owner on a phone know the payoff in three seconds? Does the title keep the promise? No hype words, no fear.
+
+### The dek (`summary`)
+
+One line that names the shift from where the reader is to where they could be. Under 160 characters. Example: "Your price is a decision, not a guess. Here is how to make it in one sitting."
+
+### The opening
+
+1. Sentence 1 to 2: the pain or temptation, in the reader's words ("It is easy to quote a price that feels safe and then resent the work.").
+2. Sentence 3: who is talking and why they know. First-person, owner's real experience. Add the confirm marker when it states a personal fact.
+3. Last line: a plain promise ("Here is the short version.").
+
+Don't open with a definition, a history of the topic or "In today's fast-paced world".
+
+### Voice: first-person expertise, second-person advice
+
+- Say "I" for what the owner has done or learned, and "you" for what the reader will do. "I've learned that...", "Here is what I do now."
+- Warm and confident, with an occasional light aside. Never at the cost of clarity.
+- Be concrete: what to do, how, why it works, and a small example. If you can't give an example without inventing one, use a TODO marker.
+- Keep the existing Do/Don't table above in force.
+
+### Section headings as ideas
+
+A heading says the idea, so a skimmer gets the argument from headings alone.
+
+| Label (avoid) | Idea (use) |
+|---|---|
+| Step 1 | Start with the result, not your time |
+| Common mistakes | Why pricing by the hour keeps you stuck |
+| Tips | Three habits that make the price easier to say |
+| Conclusion | The one thing I'd leave you with |
+
+Training lessons may keep "Do this now" or "Action steps" as the last labelled section because the app also lists the action steps.
+
+### Bulleted tips with bold lead-ins
+
+```
+- **Write the reason first.** Put one sentence on why the price is fair before you pick the number. It stops you from drifting to a figure that feels safe.
+- **Use their words.** Describe the result the way a client said it to you. They'll recognise themselves, and the price makes sense.
+```
+
+Each bullet: bold lead-in (2 to 6 words, ending with a full stop), then 1 to 2 sentences. No bullet without something the reader can do.
+
+### Roundup format (use only with real voices)
+
+A roundup pulls short tips from several real people. Until the owner supplies them, write the structure with placeholders and keep the frame useful on its own.
+
+```
+## What a good [thing] looks like in practice
+
+<!-- TODO(owner): add a real client or peer tip here -->
+**My tip:** [what I used to do] -> [what I do now] -> [what changed].
+
+<!-- TODO(owner): add a real client or peer tip here -->
+**Their tip:** [name and business, with permission]. [Their tip in their own words].
+```
+
+Each tip is a mini-story: what I used to do, what I do now, the result. Only the owner's own story, or a quote the person has agreed to, goes in. Never write a named contributor from imagination.
+
+### The close: "the one thing I'd leave you with"
+
+Last section. Heading like "The one thing I'd leave you with". One sentence of advice, one sentence on what it makes possible, then the `next_step` as the only link or call to action. Don't add a second link or a summary of everything above.
+
+```
+## The one thing I'd leave you with
+
+Say the reason before the number. When you can explain the price in a sentence, you'll hold it with more confidence.
+
+Next: fill in the pricing worksheet.
+```
+
+The final line mirrors the `next_step` label. The app also renders the next step as a button, so the closing line should agree with it.
+
+### Before and after (a made-up sample, not for the library)
+
+This is a teaching example about invoicing. It contains no statistics and no people.
+
+**Before** (what we avoid):
+
+> Title: Invoicing tips
+> Summary: Some tips about invoicing for small businesses.
+>
+> Invoicing is an important part of running a business. There are many things to consider. First, you should send invoices on time. Second, consider using software. Finally, follow up on late payments. Following these tips can help improve your cash flow.
+
+Why it fails: the title promises nothing, the opening names no pain, the tips have no how-to, there is no voice and the close lists no single step.
+
+**After** (the house style):
+
+> Title: Get paid faster: the invoice habit that ends the chasing
+> Summary: Late payments drain a one-person business. One small habit changes when the money arrives.
+>
+> It is awkward to chase a client for money you have already earned. <!-- TODO(owner): confirm this is true for you --> I used to wait until the end of the month, then send everything at once. Now I invoice the day the work is done. Here is how to set that up.
+>
+> ## Send it while they're still pleased
+>
+> - **Invoice on delivery day.** Send it with your final message, while the result is fresh. A client who has just seen the win pays more readily than one who has moved on.
+> - **Put the due date in the subject line.** "Invoice 14: due Friday 12th" saves them opening the file to find out.
+> - **Make paying one step.** Add the payment link on the first line, not at the bottom.
+>
+> ## A late reminder is service, not nagging
+>
+> Most late payments are forgotten, not refused. Send a short, friendly note the day after the due date: what's owed, the link, thanks.
+>
+> ## The one thing I'd leave you with
+>
+> Invoice the day you deliver. It takes two minutes and turns payment into the last step of the job, not a separate task you dread.
+>
+> Next: write your payment reminder (copy the template).
+
+What changed: a payoff headline, a dek that names the shift, a pain-first opening with the confirm marker, idea headings, bold lead-in tips with how-to and why, no invented number, one close and one next step.
+
+### Writer's checklist (run before you propose a piece)
+
+- [ ] Headline promises a payoff and the body delivers it.
+- [ ] Dek is one line and does not repeat the title.
+- [ ] First 1 to 2 sentences name the reader's pain.
+- [ ] Headings are ideas. Tips have bold lead-ins.
+- [ ] Every number has a named, linked source, or it is gone.
+- [ ] No invented people, quotes, clients or results. Personal facts carry a confirm marker.
+- [ ] Closes with "the one thing I'd leave you with" and exactly one next step.
+- [ ] Front matter passes `src/lib/content-schema.ts`.
 
 ## Hand-off to Hazel
 
-Write the 7 files from the plan, using `content/_templates/` for the front matter. Run the schema check before you propose them. Keep `TODO(owner)` markers in the body so the owner can fill them in.
+Write the 7 files from the plan, using `content/_templates/` for the front matter and body skeleton, and the House style above for the writing. Run the schema check before you propose them. Keep `<!-- TODO(owner): ... -->` markers in the body so the owner can fill them in.

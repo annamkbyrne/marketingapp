@@ -23,6 +23,25 @@ sources: []                     # optional list of full https:// URLs; only real
 # hero_image: /images/example.jpg   # optional
 # hero_alt: Describe the image      # REQUIRED if hero_image is set
 ---
-Write the article here. Use plain headings that say what each section gives you.
-Name the source in the text whenever you use a fact, and list its URL in `sources`.
-End with the next step.
+<!-- House style: docs/content-plan.md. Delete these comments (keep TODO(owner) ones until filled). -->
+<!-- Title = a payoff headline. Summary = a one-line dek that names the shift. Don't repeat either here. -->
+
+Opening: name the reader's pain or temptation in the first 1 to 2 sentences. Then say who is talking and why you know (first person). <!-- TODO(owner): confirm this is true for you --> Then one line promising what follows.
+
+## An idea-style heading that makes the point
+
+One or two short paragraphs, then tips:
+
+- **Bold lead-in.** What to do, how, and why it works, in 1 to 2 sentences.
+- **Bold lead-in.** A small, real example. If you can't give one without inventing it, add <!-- TODO(owner): add a real example here -->.
+- **Bold lead-in.** Name any fact's source in the sentence and list its full URL in `sources`. No source, no number.
+
+## A second idea-style heading
+
+Short paragraphs. Speak to "you". Say "I" only for what the owner has really done.
+
+## The one thing I'd leave you with
+
+One sentence of advice, then one sentence on what it makes possible.
+
+Next: [the same action as the next_step label].
