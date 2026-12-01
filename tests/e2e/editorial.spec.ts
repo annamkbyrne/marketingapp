@@ -102,6 +102,7 @@ test.describe("install sheet", () => {
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveAttribute("open", "");
     await expect(page.getByRole("dialog", { name: "Install on your phone" })).toBeVisible();
+    await expect(page.locator("#install-sheet-title")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     await expect(opener).toBeFocused();
@@ -231,4 +232,107 @@ test.describe("footer on a phone", () => {
       }
     });
   }
+});
+
+const IOS_STYLE = "html { font-size: 200% !important; }";
+
+/** Focus every link in the footer and return the ones that are covered or that sit under the tab bar. */
+async function obscuredFooterLinks(page: import("@playwright/test").Page) {
+  const links = page.locator("footer a");
+  const count = await links.count();
+  const bad: string[] = [];
+  for (let i = 0; i < count; i++) {
+    await links.nth(i).focus();
+    const r = await page.evaluate((idx) => {
+      const el = document.querySelectorAll("footer a")[idx] as HTMLElement;
+      const bar = document.querySelector(".tabbar")?.getBoundingClientRect();
+      for (const q of el.getClientRects()) {
+        const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+        if (!hit || !(hit === el || el.contains(hit))) return `covered by ${hit?.tagName}.${hit?.className}`;
+        if (bar && q.bottom > bar.top) return `under the tab bar (${q.bottom} > ${bar.top})`;
+      }
+      return "";
+    }, i);
+    if (r) bad.push(`${(await links.nth(i).innerText()).trim()}: ${r}`);
+  }
+  return bad;
+}
+
+test.describe("iOS hint does not obscure focus (WCAG 2.4.11)", () => {
+  test.use({ userAgent: IPHONE_UA, viewport: { width: 320, height: 640 } });
+
+  test("hint is in page flow, not fixed over the content", async ({ page }) => {
+    await page.goto("/guide/");
+    const hint = page.locator("[data-ios-hint]");
+    await expect(hint).toBeVisible();
+    expect(await hint.evaluate((el) => getComputedStyle(el).position)).not.toBe("fixed");
+    expect(await hint.evaluate((el) => getComputedStyle(el.parentElement as Element).position)).not.toBe("fixed");
+  });
+
+  test("with the hint showing at 320 px, no footer link is covered when focused", async ({ page }) => {
+    await page.goto("/guide/");
+    await expect(page.locator("[data-ios-hint]")).toBeVisible();
+    expect(await obscuredFooterLinks(page)).toEqual([]);
+  });
+
+  test("with the hint showing at 320 px and 200% text, no footer link is covered when focused", async ({ page }) => {
+    await page.goto("/guide/");
+    await page.addStyleTag({ content: IOS_STYLE });
+    await expect(page.locator("[data-ios-hint]")).toBeVisible();
+    expect(await obscuredFooterLinks(page)).toEqual([]);
+  });
+
+  test("the hint's own buttons can be focused and are not under the tab bar at 200% text", async ({ page }) => {
+    await page.goto("/guide/");
+    await page.addStyleTag({ content: IOS_STYLE });
+    for (const name of ["Show me how", "Not now"]) {
+      const b = page.locator("[data-ios-hint]").getByRole("button", { name });
+      await b.focus();
+      await expect(b).toBeFocused();
+      const box = await b.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { covered: !(hit === el || el.contains(hit)), bottom: r.bottom, barTop: document.querySelector(".tabbar")!.getBoundingClientRect().top };
+      });
+      expect(box.covered, `${name} covered`).toBe(false);
+      expect(box.bottom, `${name} above tab bar`).toBeLessThanOrEqual(box.barTop);
+    }
+  });
+});
+
+test.describe("Home: Not now moves focus", () => {
+  test.use({ userAgent: IPHONE_UA });
+
+  test("Not now in the Get the app band focuses #ready-title and remembers the choice", async ({ page }) => {
+    await page.goto("/");
+    await page.locator(".band-app").getByRole("button", { name: "Not now" }).click();
+    await expect(page.locator("#ready-title")).toBeFocused();
+    await expect(page.locator("html")).toHaveAttribute("data-install-state", "none");
+  });
+});
+
+test.describe("card focus ring", () => {
+  test("a focused Library card shows a visible, unclipped ring", async ({ page }) => {
+    await page.goto("/library/");
+    const card = page.locator("#library-list .card--article").first();
+    const link = card.locator(".card__link").first();
+    await link.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab"); // arrive by keyboard so :focus-visible applies
+    await expect(link).toBeFocused();
+    const info = await card.evaluate((c) => {
+      const a = c.querySelector(".card__link") as HTMLElement;
+      const ring = getComputedStyle(a, "::after");
+      let clipped = false;
+      for (let el: HTMLElement | null = a; el && el !== document.body; el = el.parentElement) {
+        const o = getComputedStyle(el);
+        if (o.overflow !== "visible" || o.overflowX !== "visible" || o.overflowY !== "visible") { if (el === c || c.contains(el) || el.contains(c)) clipped = clipped || el === c; }
+      }
+      return { style: ring.outlineStyle, width: parseFloat(ring.outlineWidth), color: ring.outlineColor, cardOverflow: getComputedStyle(c).overflow, clipped };
+    });
+    expect(info.style).not.toBe("none");
+    expect(info.width).toBeGreaterThanOrEqual(2);
+    expect(info.cardOverflow, "overflow:hidden on the card would clip the outer ring").toBe("visible");
+    expect(info.clipped).toBe(false);
+  });
 });

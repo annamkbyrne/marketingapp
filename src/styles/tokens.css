@@ -91,8 +91,11 @@
   --text-title3: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
   --text-title2: clamp(1.5rem, 1.3rem + 0.9vw, 1.875rem);
   --text-title1: clamp(2rem, 1.5rem + 2.2vw, 2.75rem);
-  --text-display-2: clamp(2.125rem, 1.5rem + 3.2vw, 3.5rem);   /* section-band titles: 34 to 56 px */
-  --text-display-1: clamp(2.75rem, 1.6rem + 5.6vw, 5.25rem);   /* hero title: 44 to 84 px */
+  /* Minimums are low on purpose (S3): at 200% text on a 320 px phone the rem part of the preferred value already
+     doubles, so a high minimum made one long word wider than the 288 px column and it broke mid-word.
+     At 100% text no phone reaches either minimum (the preferred value is larger from 320 px up), so the look is unchanged. */
+  --text-display-2: clamp(1.75rem, 1.5rem + 3.2vw, 3.5rem);    /* section-band titles: about 34 (320 px) to 56 px */
+  --text-display-1: clamp(2.25rem, 1.6rem + 5.6vw, 5.25rem);   /* hero title: about 44 (320 px) to 84 px */
   --text-large-title: var(--text-display-2);
   --text-code: 0.8125rem;
   --tracking-kicker: 0.12em;      /* ALL-CAPS labels */
@@ -129,7 +132,8 @@
   --tabbar-total: calc(var(--tabbar-h) + 2px);   /* rendered height: plus the 1 px border top and bottom */
   --tabbar-offset: max(12px, env(safe-area-inset-bottom));
   --tabbar-clearance: calc(var(--tabbar-total) + var(--tabbar-offset) + var(--space-4)); /* space the bar covers */
-  --measure: 42rem;               /* reading page width (.container) */
+  --toast-clearance: 8rem;        /* room for the update toast above the tab bar: 128 px at 100%, 256 px at 200% (it wraps) */
+  --measure: 42rem;              /* reading page width (.container) */
   --measure-wide: 72rem;          /* editorial grids, hero and band content (.container--wide) */
 
   /* Tab bar: a floating black pill; the current tab is a chartreuse pill with black text. */
@@ -160,6 +164,14 @@
   --motion-sheet: 320ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* ---- Tab bar in two rows (S2). Same query as the 2 x 2 layout in components.css (19rem). rem in a media query follows the
+        browser's text size: 19rem is 304 px at 100% (no phone, so a 360 or 375 px phone keeps one row), 380 px at 125%,
+        456 px at 150%, 608 px at 200%. Two rows of max(44 px, 2.5rem + 2 px) plus the 4 px padding either side of the
+        links; --tabbar-total and --tabbar-clearance are derived from this value, so everything they clear grows too. ---- */
+@media (max-width: 19rem) {
+  :root { --tabbar-h: calc(2 * max(var(--target-min), 2.5rem + 2px) + 2 * var(--space-1)); }
 }
 
 /* ---- Dark theme: deep ink, muted washes, light serif text ---- */

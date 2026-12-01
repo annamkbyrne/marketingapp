@@ -61,7 +61,7 @@ Widths: `.container` is the 42 rem reading column; use `.container--wide` (72 re
 </section>
 <!-- Inner page: class="hero hero--cool hero--compact"; mirrored gradient: add hero--flip -->
 ```
-`.hero--warm`: pink, peach, butter. `.hero--cool`: lavender, periwinkle. `.hero--flip` mirrors the direction (120deg to 300deg). The title is capped at 14ch (20ch compact), thin 300, 44 to 84 px (34 to 56 px compact); words wrap anywhere if they must (200% text). No fixed heights anywhere, so bands grow with text.
+`.hero--warm`: pink, peach, butter. `.hero--cool`: lavender, periwinkle. `.hero--flip` mirrors the direction (120deg to 300deg). The title is capped at 14ch (20ch compact), thin 300, about 44 to 84 px (34 to 56 px compact); words wrap anywhere if they must (200% text). Iris S3: the clamp minimums are now 2.25 rem (`--text-display-1`) and 1.75 rem (`--text-display-2`), so at 200% text on 320 px the h1 is 72 px and "business" fits the 288 px column; at 100% nothing changes. No fixed heights anywhere, so bands grow with text.
 
 ### Section band and statement
 ```html
@@ -139,13 +139,17 @@ Same markup as before. Brand is the display serif (1.5 rem). Nav links are small
 `footer.site-footer` with `.site-footer__inner` / `.site-footer__nav` still works (same black look). Black `#0b0b0d` in light theme, `#000` in dark theme with a 28% white top line. White text, white underlined links, current link bold with a 3 px underline. **Focus ring on the footer: `#9db4ff` (3 px, 2 px offset), 9.7:1 on `#0b0b0d`.** The secondary button inside is a white outline with white text. Bottom padding = tab bar clearance, so black runs to the edge and the last link is never covered (WCAG 2.4.11). Two link columns from 20 rem of viewport (640 px at 200% text, so a phone goes to one column); from 48 rem the brand block and columns sit side by side.
 
 ### Tab bar
-Same markup. Floating black pill (`#0b0b0d`, hairline white border in dark), inactive labels `#d0d0d6`, current tab chartreuse with black bold text. Focus ring `#9db4ff`. Wren's desktop layout has no tab bar from 768 px: add `tabbar--mobile-only` to `nav.tabbar`; from 48 rem it hides and the clearance tokens drop to 0 (footer and scroll padding follow). Then give desktop its six header links (hide the extras on phones with `.show-wide`). Without that class the bar shows at every width, as before. All 200% text rules are unchanged (`minmax(0, 1fr)`, wrapping labels, 19 rem tweak).
+Same markup. Floating black pill (`#0b0b0d`, hairline white border in dark), inactive labels `#d0d0d6`, current tab chartreuse with black bold text. Focus ring `#9db4ff`. Wren's desktop layout has no tab bar from 768 px: add `tabbar--mobile-only` to `nav.tabbar`; from 48 rem it hides and the clearance tokens drop to 0 (footer and scroll padding follow). Then give desktop its six header links (hide the extras on phones with `.show-wide`). Without that class the bar shows at every width, as before. 200% text rules: `minmax(0, 1fr)` columns and the 19 rem narrow margins as before. **New (Iris S2):** under `(max-width: 19rem)` (304 px at 100% text, 380 px at 125%, 456 px at 150%, 608 px at 200%) the bar is a 2 x 2 grid, `.tabbar__label` uses `overflow-wrap: normal` (labels wrap between words, never "Resou/rces"), rows are at least 44 px, the bar corners are 8 px, and `--tabbar-h` is raised in `tokens.css` so `--tabbar-total` and `--tabbar-clearance` cover both rows. 19 rem, not 24 rem: 24 rem is 384 px at 100% and would force a normal 360 or 375 px phone into two rows. 19 rem is below every phone at 100%, so only enlarged text triggers it. Limit: if text is enlarged to about 250% or more the longest label can overflow its cell sideways instead of breaking.
 
 ### Prose (reading)
 `<div class="prose">` in `.container`: 65 ch measure, 17 px Inter, line height 1.7, serif headings (h2 40 px above, h3 32 px), underlined accent links, blockquotes in italic serif with a 3 px ink rule, code and pre as before. Never on a gradient.
 
 ### Forms, badges, toasts, sheet, chat, diff, banners, chips
 Same class names and markup as the previous spec. Look changes only: 4 px input corners, input border `#767676` light / `#8a8794` dark (at least 3:1), toasts and sheets are solid surface with a 1 px ink edge and a small shadow, chat and diff keep dense sans and mono type (no serif). `.chip` still exists; `.tag` radios replace it on the Library page.
+
+### Card focus ring and update toast (Iris B1, item 4)
+`.card--article` no longer has `overflow: hidden`, so the 3 px ring drawn by `.card__link:focus-visible::after` shows (2.4.7). Radius is 0 and nothing inside needs clipping.
+While `#update-toast` is visible, `html:has(#update-toast:not([hidden]))` adds `--toast-clearance` (8 rem: 128 px at 100%, 256 px at 200%) to `scroll-padding-bottom`, and to the footer's bottom padding so the last footer link can scroll clear of the toast. When Remy moves the iOS hint into normal flow it needs no clearance. Other fixed bottom UI (the sticky chat compose bar) is not adjusted for the toast; the toast is short-lived and the compose bar is static on short screens.
 
 ### Kept accessibility rules (unchanged in behaviour)
 Focus ring 3 px (4 px increased contrast), 2 px offset, never removed. 44 px targets. `--header-scroll-pad` 6 rem and `scroll-padding` for header and tab bar. `@media (max-height: 40rem)`: header, compose bar static, scroll padding 16 px. 200% text: header wraps, tab bar `minmax(0, 1fr)` with wrapping labels, rem chrome heights. `:not(pre) > code { overflow-wrap: anywhere }`. **New: `overflow-wrap: anywhere` on h1 to h3** (Iris's open minor). Forced colors: system colours, visible borders; buttons ButtonFace with border weight roles; bands and hero get a CanvasText edge; tags border and text; decorative shapes use CanvasText.
@@ -232,7 +236,7 @@ Accent on accent-tint (avatar) about 9.9 light, 7.5 dark. Diff, warn banner and 
 - Header tint: worst case is the 88% page colour over pure black or white behind it, still about 14:1 (light) and 12:1 (dark) for text; the tint is optional and goes solid under the fallbacks.
 - The thin 300-weight display serif has fine hairlines; ratios are high (13:1 or better on the lightest/darkest washes) but real-phone legibility at 44 px should be eyeballed by Iris.
 - Chartreuse tag and tab fills are not relied on for the text contrast of other elements; the label always carries its own black text (15.2:1).
-- At 200% text the 44 px hero title becomes 88 px: long words break mid-word (`overflow-wrap: anywhere`). Accepted over sideways scroll.
+- At 200% text on 320 px the hero title is 72 px ("business" fits, measured by Iris). `--text-display-2` is about 58 px there: "downloads" (about 4.3 em wide by my estimate, about 250 of 288 px) should fit; "documentation" (about 6 em, about 350 px) still breaks mid-word under `overflow-wrap: anywhere`, accepted over sideways scroll. Widths are estimates, not measured.
 
 ## 6. Motion spec
 

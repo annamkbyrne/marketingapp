@@ -57,16 +57,16 @@ test.describe("navigation", () => {
 
   test("the tab bar and header links go where their labels say", async ({ page }) => {
     await page.goto("/");
-    // The tab bar is phone-only (hidden from 768 px); wider screens list the same links in the Secondary header nav.
-    const tabs = page.getByRole("navigation", { name: (await page.locator(".tabbar").isVisible()) ? "Main" : "Secondary" });
+    // The tab bar is phone-only (hidden from 768 px); wider screens list the same links in the Site header nav.
+    const tabs = page.getByRole("navigation", { name: (await page.locator(".tabbar").isVisible()) ? "Main" : "Site" });
     await tabs.getByRole("link", { name: "Library" }).click();
     await expect(page).toHaveURL(/\/library\/$/);
     await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
     await tabs.getByRole("link", { name: "Resources" }).click();
     await expect(page).toHaveURL(/\/resources\/$/);
-    await page.getByRole("navigation", { name: "Secondary" }).getByRole("link", { name: "How it works" }).click();
+    await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "How it works" }).click();
     await expect(page).toHaveURL(/\/how-it-works\/$/);
-    await page.getByRole("navigation", { name: "Secondary" }).getByRole("link", { name: "Guide" }).click();
+    await page.getByRole("navigation", { name: "Site" }).getByRole("link", { name: "Guide" }).click();
     await expect(page).toHaveURL(/\/guide\/$/);
     await page.getByRole("link", { name: "The Solo Journal" }).first().click();
     await expect(page).toHaveURL(/\/$/);
