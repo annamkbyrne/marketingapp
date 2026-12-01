@@ -18,7 +18,7 @@ action_steps:
   - Set a price and write the reason in one sentence.
   - Show it to one person and note what they ask.
 review_after_days: [2, 7, 30]
-next_step: { label: "Fill in the pricing worksheet", href: /library/pricing-worksheet/ }
+next_step: { label: "Book a free 20-minute call", href: /book/ }
 related: [find-the-result-clients-pay-for, price-your-first-offer, first-offer-worksheet]
 reflection_prompt: What would make this offer an easy yes for the right client?
 takeaways:
@@ -53,7 +53,7 @@ Check yours against three things:
 - **Each included item helps reach that result.** If one does not, cut it.
 - **The reason explains the price.** It should make sense to someone who has never met you.
 
-For more help with the number itself, the article on pricing your first offer walks through it.
+For more help with the number itself, read the article on pricing your first offer or fill in the pricing worksheet.
 
 <!-- TODO(owner): add one real offer you have written, with the result, the three things included and your reason. Use only your own facts. -->
 
@@ -71,4 +71,4 @@ Come back after 2 days, 7 days and 30 days. Reread the offer. Add anything the p
 
 A rough offer in front of one real person teaches you more than a perfect one in your head.
 
-Next: fill in the pricing worksheet to check your price and your reason.
+Next: [book a free 20-minute call](/book/) and bring your one-page offer. We'll look at it together and pick your next step.

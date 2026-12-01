@@ -15,7 +15,7 @@ file_type: pdf
 file_size_kb: 25
 offline: true
 used_in: [price-your-first-offer, draft-your-first-offer]
-next_step: { label: "Read: Price your first offer", href: /library/price-your-first-offer/ }
+next_step: { label: "Book a free 20-minute call", href: /book/ }
 related: [price-your-first-offer]
 reflection_prompt: What did the person you showed your price to ask?
 takeaways:
@@ -51,10 +51,12 @@ If you have not written your result sentence yet, do lesson 1 of the first-offer
 
 ## After you fill it in
 
-Book 10 minutes this week to show your price to one client or peer. Notice the first question they ask. That tells you what to explain better.
+Set aside 10 minutes this week to show your price to one client or peer. Notice the first question they ask. That tells you what to explain better.
+
+Want the thinking behind each block? The article on pricing your first offer explains it.
 
 ## The one thing I'd leave you with
 
 Say your reason and your price to one real person before you quote it to a paying client.
 
-Next: read how to price your first offer, which explains the thinking behind each block.
+Next: [book a free 20-minute call](/book/) and bring your filled-in worksheet. We'll check your price and your reason together.
