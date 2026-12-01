@@ -57,6 +57,29 @@ test.describe("offline", () => {
     await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toHaveCount(0);
   });
 
+  test("a Library deep link (?type=article) renders the cached Library offline, with Articles selected", async ({ page, context }) => {
+    await page.goto("/");
+    await waitForControlledPage(page);
+    await page.goto("/library/");
+    await context.setOffline(true);
+    await page.goto("/library/?type=article");
+    await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toHaveCount(0);
+    await expect(page.locator('input[name="type"][value="article"]')).toBeChecked();
+    await expect(page.locator('#library-list .card[data-type="article"]').first()).toBeVisible();
+    await expect(page.locator('#library-list .card[data-type="training"]').first()).toBeHidden();
+  });
+
+  test("the literal /library/?type=articles also renders the cached Library offline (falls back to All)", async ({ page, context }) => {
+    await page.goto("/");
+    await waitForControlledPage(page);
+    await page.goto("/library/");
+    await context.setOffline(true);
+    await page.goto("/library/?type=articles");
+    await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
+    await expect(page.locator("#library-list .card").first()).toBeVisible();
+  });
+
   test("a page never visited shows /offline/ instead of a browser error", async ({ page, context }) => {
     await page.goto("/");
     await waitForControlledPage(page);

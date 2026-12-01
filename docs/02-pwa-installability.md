@@ -31,20 +31,19 @@ Chrome's install criteria (web.dev) before it fires `beforeinstallprompt` and sh
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f7f7f5",
-  "theme_color": "#f7f7f5",
+  "orientation": "portrait-primary",
+  "background_color": "#fffdf9",
+  "theme_color": "#fffdf9",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ],
-  "screenshots": [
-    { "src": "/screens/home-narrow.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Home: continue where you left off" }
   ]
 }
 ```
 
-- No `shortcuts`: search lives inside `/library/` and there is no Downloads page, so there is nothing valid to point at yet. `screenshots` is not in the shipped manifest until real ones exist (the example above shows the shape).
+- Colours are `#fffdf9`, the editorial page colour (the same value as `--color-bg` in `src/styles/tokens.css`).
+- No `shortcuts`: search lives inside `/library/` and there is no Downloads page, so there is nothing valid to point at yet. `screenshots` is not in the shipped manifest until real ones exist. Add them with the manifest when the visuals are final.
 - `description` and `screenshots` are shown in the install prompt **on Android only** (MDN). Worth adding: they explain why to install.
 - `id` gives the app a stable identity (iOS supports Manifest ID since 16.4, per WebKit).
 - The Agent Console is **not** a separate PWA. It lives at `/agents/` inside the same scope but is only reachable after its own login (doc 4).
@@ -53,8 +52,8 @@ Chrome's install criteria (web.dev) before it fires `beforeinstallprompt` and sh
 
 ```html
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f5">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1113">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fffdf9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0e13">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 ```
 
@@ -75,6 +74,23 @@ Use `env(safe-area-inset-*)` padding in CSS so content clears the notch and home
 - **Storage**: Safari's Intelligent Tracking Prevention can delete a site's script-writable storage after 7 days of Safari use without interaction, but a Home Screen web app has its own counter that matches actual use of the app, and WebKit says first-party data in such apps is not expected to be deleted (WebKit, via OpenPWA summary). Storage can still be evicted under storage pressure or quota. Since Safari 17 / iOS 17, `navigator.storage.persist()` is supported and WebKit grants it based on heuristics such as being opened as a Home Screen web app (WebKit "Updates to Storage Policy").
   - **Design rule**: the device is a cache, not the source of truth. Content can always be re-downloaded. Reading progress and reflection answers are the only device-only data: call `navigator.storage.persist()` after install, and offer "Export my notes" so a client can keep a copy.
 
+## Install prompts: the data-attribute contract
+
+`public/scripts/pwa.js` shows and hides install UI by data attribute, so Home, the footer and the iOS hint can each have their own copy. Every install element starts with the `hidden` attribute, so nothing install-related shows without JavaScript.
+
+| Attribute | Shown when |
+|---|---|
+| `[data-install-button]` | Android or Chromium, after `beforeinstallprompt`. Tapping it calls `prompt()`. Hidden after use or install. |
+| `[data-install-how]` | Any state where the app is not installed. The markup opens the install sheet. |
+| `[data-install-how="ios"]` | Only on iPhone and iPad, not installed, not dismissed. Used for "Show me how" in the Home band. |
+| `[data-install-fallback]` | Only when no install action is possible (installed, dismissed, offline, or no route). Never next to an install action. Usually "Browse the library". |
+| `[data-ios-hint]` | Floating hint on iPhone and iPad, not installed, not dismissed, and not on `/` (the Home band replaces it there). |
+| `[data-install-dismiss]` | Any button, anywhere ("Not now"). Remembers the dismissal and hides the hint. |
+
+- **Dismissal lasts 14 days.** It is stored in `localStorage` (`sj-ios-hint-dismissed`) as a timestamp. After 14 days the hint and the Home band come back.
+- **State hook:** `<html data-install-state="available">` or `"none"` is set on load and on every change. A `sj:install-state` event fires on `document` with `detail: { state }`. `available` means an install action exists right now. The Home band uses this to switch its title and text (CSS only).
+- The install sheet (`dialog#install-sheet`) is opened by any `[data-open-install-sheet]` button. The sheet is plain HTML and steps. `pwa.js` does not decide when it opens.
+
 ## Offline: the service worker
 
 From MDN "Using Service Workers": register with `navigator.serviceWorker.register('/sw.js')` (scope `/`); `install` populates caches (wrap in `event.waitUntil`); `activate` deletes old caches (`caches.keys()` then `caches.delete()` for anything not in the current version); `fetch` answers requests with `event.respondWith()`. A new worker waits until old pages close unless it calls `skipWaiting()` and `clients.claim()`.
@@ -85,6 +101,8 @@ Our caching plan:
 |---|---|---|
 | App shell (HTML layout, CSS, JS, icons, `/offline/`) | Precache on `install`, versioned cache name | App opens instantly and offline |
 | Content pages and `/content/index.json` | Stale-while-revalidate | Fast, and refreshed in the background |
+| `/library/` with a query string (`?type=article`) | Served from the cached `/library/` page, query ignored | The filter links work offline (the filters run in the page) |
+| Self-hosted web fonts (`.woff2`, `.woff`, `.ttf`, `.otf`) under `/_astro/` and `/fonts/` | Cache-first on first use, capped at 24 files, own `fonts-v3` cache | The editorial type loads once and then works offline. Kept apart so fonts never push out JS or CSS |
 | Images | Cache-first with a size cap | Saves data on phones |
 | Downloadable files | Network only, **unless** the client taps "Save for offline", then put in a `downloads` cache | Don't fill the phone with files nobody asked for |
 | `/api/*` (functions), `/agents/*`, any request with an `Authorization` header, cross-origin requests (Supabase) | **Network only, never cache** | Agent chat, proposals and auth must never be served stale or stored on the device |
