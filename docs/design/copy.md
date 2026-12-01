@@ -502,6 +502,127 @@ Links in "Read": `nav.library`, `type.plural.article`, `type.plural.blog`, `type
 
 No newsletter or email sign-up copy anywhere: there is no backend for it and no paid email API. "Get the app" and "Browse the library" are the calls to action. If the owner later chooses an email service, that is a new proposal through the orchestrator.
 
+## Booking page (/book/)
+
+Voice: the owner's, first person ("I"), warm, short sentences, no invented numbers, clients, testimonials or results. Italic words are `*asterisks*` here and an `<em>` in the page. Placeholders are HTML comments, shown here in code. Every sentence must read true while the comment is still empty. Review voice with Margo.
+
+Labels in use (kept consistent with Hazel's `next_step` label): `book.cta` on the scheduler button; `book.entry` ("Book a free 20-minute call") on links that lead to `/book/` from Home and from library items; `nav.book` ("Book a call") in the header and the footer.
+
+### Page head and navigation
+
+| Key | String |
+|---|---|
+| book.meta.title | Book a free 20-minute call (page title; the site name is added as on other pages) |
+| book.meta.description | Book a free 20-minute intro call. Get an expert's view of your offer or price, and one clear next step. |
+| nav.book | Book a call |
+| book.entry | Book a free 20-minute call |
+
+### Hero
+
+| Key | String |
+|---|---|
+| book.kicker | Book a call |
+| book.hero.title | Twenty minutes, and one *clear* next step |
+| book.hero.lede | A free call to look at where you are with your offer, and to work out what to do next. You don't need it all figured out. |
+| book.cta | Book your free 20-minute call |
+| book.cta.hint | (opens booking site) (visually hidden, after the button text; leading space) |
+| book.cta.note | You'll go to a separate booking site, where you pick a time that suits you. `<!-- TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. -->` |
+| book.soon.tag | Booking opens soon |
+
+### Who it's for
+
+| Key | String |
+|---|---|
+| book.who.kicker | The call |
+| book.who.title | Who it's for |
+| book.who.body | This call is for solo business owners who want an expert's view of where they are: shaping a first offer, pricing it, or wondering why it isn't selling. In 20 minutes we look at your situation. You leave with one clear next step, and an honest answer about whether working together makes sense. |
+
+### What we'll cover
+
+| Key | String |
+|---|---|
+| book.cover.kicker | What happens |
+| book.cover.title | What we'll cover in 20 minutes |
+| book.cover.1 | **Where you are now.** Tell me what you sell, who it's for and what's happening. I'll ask questions until I can see it clearly. If you've filled in a worksheet or drafted an offer, we'll start from that. |
+| book.cover.2 | **What's getting in the way.** It might be the shape of the offer, the price, or how you describe it. We'll find the one thing worth fixing first. |
+| book.cover.3 | **What to do next.** We'll pick a single step you can take this week. I'll also tell you honestly whether working together would help. |
+
+### You'll leave with
+
+| Key | String |
+|---|---|
+| book.leave.title | You'll leave with |
+| book.leave.body | One clear next step, and an honest answer about whether working together makes sense. |
+
+### Before the call
+
+Bringing a filled-in worksheet or a draft offer is welcome and entirely optional. Matches the closes of the pricing worksheet and "Draft your first offer".
+
+| Key | String |
+|---|---|
+| book.prep.kicker | Preparation |
+| book.prep.title | Before the call |
+| book.prep.intro | None of this is required. If you have a little time, it helps us get further in 20 minutes. |
+| book.prep.1 | **Bring your price, or a guess.** If you've filled in the [Pricing worksheet](/library/pricing-worksheet/), bring it and we'll check your price and your reason together. If you haven't, bring the number you have in mind. |
+| book.prep.2 | **Bring your offer, however rough.** A one-page offer from the [First offer worksheet](/library/first-offer-worksheet/) is perfect. A few lines in your notes app is fine too, and we'll look at it together and pick your next step. |
+| book.prep.3 | **Think of one question.** What would you most like answered by the end? Write it down so you don't forget it on the call. |
+| book.prep.details | `<!-- TODO(owner): how we'll talk (video link, phone, other), and the time zone, in one sentence, e.g. "We'll talk on a video call; the link arrives in your confirmation." Add only what is true. -->` |
+
+Link text is the worksheet's name; the links go to the library item pages (where Download and Save for offline live), so no file type or size is shown in the link text.
+
+### Questions you might have
+
+Each question is an `<h3>`, each answer a `<p>`.
+
+| Key | String |
+|---|---|
+| book.faq.title | Questions you might have |
+| book.faq.q1 | Is it really free? |
+| book.faq.a1 | Yes. The call costs nothing, and booking it doesn't ask for payment details. `<!-- TODO(owner): confirm the scheduler is set up so it never asks for a card or payment. -->` |
+| book.faq.q2 | Is this a sales call? |
+| book.faq.a2 | It's an assessment first. I'll look at your situation and tell you what I see. If working together would help, I'll say so and explain what it could look like. If it wouldn't, or I'm not the right person, I'll say that instead. You don't have to decide anything on the call. `<!-- TODO(owner): confirm this describes how you run the call. -->` |
+| book.faq.q3 | What if I'm not sure what I need? |
+| book.faq.a3 | That's what the call is for. Bring whatever you have: a rough idea, a price you're unsure of, an offer that isn't selling. We'll work out the rest together. |
+| book.faq.q4 | How do I reschedule? |
+| book.faq.a4 | After you book, the booking site sends you a confirmation. It has a link to change the time or cancel. Please do that as early as you can so someone else can use the slot. `<!-- TODO(owner): confirm your scheduler's confirmation email includes a change or cancel link, and say how far ahead you'd like notice. -->` |
+| book.faq.q5 | What happens after the call? |
+| book.faq.a5 | You'll have your one next step, and it's yours to take or leave. If we both think working together makes sense, we can talk about that then. `<!-- TODO(owner): what you send after the call (for example a short written recap) and how a follow-up works. -->` |
+
+### Closing band (open)
+
+| Key | String |
+|---|---|
+| book.band.title | Ready to talk it through? |
+| book.band.body | It's free, it takes 20 minutes, and you can come as you are. |
+| book.cta | Book your free 20-minute call (same button and URL as the hero) |
+| book.cta.note | (same note as under the hero button) |
+| book.offline.note | You're offline. This link needs internet. (this is `offline.linkNote`, reused; no new wording) |
+| book.offline.back | Back to `book.cta.note` text when online again; announce `offline.backOnline` once |
+
+### Soon state
+
+| Key | String |
+|---|---|
+| book.soon.title | Booking opens soon |
+| book.soon.body | I'm still setting up my calendar. While you wait, you can browse the library, or start with the article on pricing your first offer. |
+| book.soon.browse | Browse the library |
+| book.soon.read | Read: Price your first offer |
+
+`book.soon.tag` ("Booking opens soon") shows in the hero in place of the button. `book.soon.title` repeats it as the band heading; that is intended (the hero tag is a label, the band is where the next step is).
+
+### Home section (only when booking is open)
+
+| Key | String |
+|---|---|
+| home.book.kicker | Free intro call |
+| home.book.title | Not sure what to do next? |
+| home.book.body | Book a free 20-minute call. I'll look at your offer or your price with you and help you find one clear next step. |
+| home.book.button | Book a free 20-minute call (= `book.entry`; links to `/book/`) |
+
+### Footer and header
+
+Header (desktop only) and the footer's "The app" column use `nav.book` ("Book a call"). Both link to `/book/`. The current-page rule applies (`aria-current="page"`).
+
 ## Accessible names and misc
 
 - Tab bar icons are `aria-hidden`; the label text is the name.

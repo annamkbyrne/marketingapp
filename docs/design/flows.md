@@ -145,6 +145,44 @@ Page header here, and on the item, How it works, Resources and Guide pages, is t
 
 Reached when a navigation fails and the page is not cached. Shows `[offline.title]`, `[offline.body]`, links to Home and Library, button `[offline.retry]` (reloads). When the browser comes back online the page announces `[offline.backOnline]` and the button label stays the same. Focus on h1 on load.
 
+### 1.7 From a next step to a booked call (/book/)
+
+**Who:** a solo business owner on a phone who has just finished a piece (for example the pricing worksheet) and wants an expert to look at their own offer or price. **Goal:** pick a time for the free 20-minute call with as few taps as possible, knowing what it is and that it is not a trap. Layout, states and the build list are in `sitemap-and-navigation.md`, "Booking page (/book/)"; strings are `book.*` in `copy.md`.
+
+**Entry points.** (1) A library item's `next_step` that points to `/book/` (label "Book a free 20-minute call"). (2) Home section 6b. (3) Desktop header "Book a call". (4) Footer "Book a call" (all pages, phone and desktop). (5) A shared link.
+
+| Step | User | System | Focus / announcement |
+|---|---|---|---|
+| 1 | Finishes an item and taps the next step button "Book a free 20-minute call" | `/book/` loads (a normal page load) | Focus at the top of the document; skip link first |
+| 2 | Reads the hero (who, what, free, 20 minutes) and sees the primary button without scrolling on most phones | Hero button "Book your free 20-minute call" | None |
+| 3 | Optional: scrolls Who it's for, What we'll cover, You'll leave with, Before the call, the FAQ | Static text; worksheets are links to their library pages | None |
+| 4 | Taps "Book your free 20-minute call" (hero or closing band) | Same tab navigates to the external scheduler | The link's accessible name ends with "(opens booking site)" |
+| 5 | Picks a time and confirms on the scheduler | Outside the app. The scheduler sends its own confirmation | Outside the app |
+| 6 | Back (at any point before confirming) | Returns to `/book/` | Browser restores scroll position |
+
+**Taps from a finished item to the scheduler:** 2 (next step, then the button). From Home: 2 (the section button, then the booking button). From the desktop header or footer: 2. Target: 3 or fewer.
+
+**Prep is never a gate.** The page says that bringing a filled-in worksheet or a one-page offer is welcome, and that arriving with nothing is fine. No step requires it.
+
+| State | What shows |
+|---|---|
+| Empty | Not applicable. The page always has content. The nearest case is the Soon state below |
+| Loading | Static page, no spinner. Nothing is fetched |
+| Error | No request is made. A bad `BOOKING_URL` is treated as Soon (build warning). If the scheduler fails after the tap, Back returns to `/book/` |
+| Offline | Page reads from the cache; banner `[offline.banner]`; the booking button is `aria-disabled` and the note under it says `[offline.linkNote]`; re-enabled on `online` (announced once) |
+
+#### Soon state (BOOKING_URL empty)
+
+The page is still useful and never shows a dead button.
+
+| Step | User | System |
+|---|---|---|
+| 1 | Arrives at `/book/` (header, footer, or a next step link) | Hero shows the `.tag` "Booking opens soon" instead of a button; sections 2 to 6 read as normal |
+| 2 | Reaches the closing band | h2 `[book.soon.title]`, `[book.soon.body]`, primary button `[book.soon.browse]` to the Library, secondary link `[book.soon.read]` to the pricing article (left out if that item is missing) |
+| 3 | Taps either | Library, or the article. From the article, its own next step continues the journey (Hazel's closes) |
+
+Rules for Soon: no external link on the page; no disabled button; the Home section 6b is omitted; header and footer links stay (they lead to an honest page). When the owner sets `BOOKING_URL`, the next build switches every part to Open with no copy change. Focus and announcements are unchanged (page load). At 200% text the band grows and its buttons stack.
+
 ---
 
 ## 2. Owner flows: Agent Console at /agents/

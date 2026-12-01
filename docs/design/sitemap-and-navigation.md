@@ -26,6 +26,7 @@ Pip must update the service worker rule to the new path (see Needs in the report
 /how-it-works/       How it works
 /resources/          Resources (links the project relies on)
 /guide/              Guide (step-by-step setup and deploy)
+/book/               Book a call (free 20-minute intro call; links out to the scheduler)
 /agents/             Agent Console (sign-in gate)
   (in-page views, one URL, history state):
   list > chat > review > result
@@ -48,8 +49,9 @@ HIG: a tab bar is for 3 to 5 top-level navigation destinations, uses single-word
 | Agents | yes | desktop | yes |
 | How it works | no | yes, text link (mobile and desktop) | yes |
 | Guide | no | yes, text link (mobile and desktop) | yes |
+| Book a call (`/book/`) | no (the bar stays at 4) | desktop only (768 px and up), last in the row, styled as a secondary button | yes, "The app" column |
 
-The footer always lists all six, so every page can reach every page with no JavaScript and one scroll. That also satisfies "header or footer must link to all six".
+The footer always lists all six, plus Book a call, so every page can reach every page with no JavaScript and one scroll. That also satisfies "header or footer must link to all six". On phones, Book a call is reached from the Home band, the footer, and any item whose `next_step` points to `/book/`; the mobile header keeps its two text links so it does not crowd at 200% text.
 
 Why Agents is in the tab bar even though clients never use it: the owner uses it every day on a phone, one tap from anywhere. Clients see a normal tab that opens a plain sign-in panel and a line saying it is for the owner. If the owner prefers it hidden from clients, that is a later config flag; it is not a security control (the gate is the Supabase role).
 
@@ -64,7 +66,7 @@ Why Agents is in the tab bar even though clients never use it: the owner uses it
 
 ### Desktop and wide tablet (768 px and up)
 
-No tab bar. The header holds all six links in one row: Home, Library, How it works, Resources, Guide, Agents. Footer repeats them.
+No tab bar. The header holds all six links in one row: Home, Library, How it works, Resources, Guide, Agents, then "Book a call" as a secondary button at the end (`.btn.btn--secondary`, `.show-wide`, `aria-current="page"` on `/book/`). Footer repeats them. If seven items wrap at 768 px, the row may wrap to two lines (the header scroll padding already allows for that); never hide an item.
 
 ### Markup
 
@@ -115,6 +117,7 @@ Rules for all of them: no text on a gradient below 4.5:1 (Sable gives the pairs,
 4. **Featured grid.** h2 "Latest". `.card-grid` of up to 6 items by `published`, newest first, built at build time from the same data as `/content/index.json`, excluding items already shown in step 3. Card: `.card__kicker` (type, and "Lesson 1 of 2" for trainings), serif title (one link covers the whole card, as today), summary, meta line "7 min · Start". Saved items keep the "Saved for offline" text badge. Text-only cards unless an item has `hero_image` (then the image, with its `hero_alt`, sits above the kicker; 16:9, `loading="lazy"`). "See the whole library" link below the grid. Section is omitted if nothing is left to show.
 5. **Mission and trainings band** (`.section-band`). `<h2 class="card__kicker">Trainings</h2>`, then `<p class="section-band__statement">` in the owner's voice: "I want you to finish every page knowing your *next step*. Short lessons, plain words, and tools you can use today." (italic word `next step`), then up to two training cards (lessons in series order, lesson 1 first) in a `.card-grid`, then a button "See all trainings" (to `/library/?type=training`). No trainings yet: the statement stays, the cards go, and the button becomes "Browse the library".
 6. **Downloads strip.** h2 "Free downloads". Up to three download cards in a `.card-grid`, each a compact card: kicker "Download", title, file line "PDF, 240 KB" (from `file_type`, `file_size_kb`), the card links to the item page (where Download and Save for offline live). "See all downloads" link (to `/library/?type=resource`). Omitted if there are no downloads.
+6b. **Book a call section** (plain, a `.panel`, not a band, so the rhythm stays plain, band, plain, band). Only when `BOOKING_URL` is set; omitted whole while the booking page is in its "soon" state (a promotion for something not open is a dead end). Copy: `home.book.*`. Spec in "Booking page (/book/)" below. h2, then one primary button to `/book/` (not to the scheduler).
 7. **Get the app band** (`.section-band`, the other gradient direction from step 5). One band, always present, with the existing install logic inside it:
    - Install available (Android/Chromium `beforeinstallprompt` fired, or iPhone/iPad not standalone and not dismissed): h2 "Get the app", body line, then the install action: a button "Install the app" (Android) or a "Show me how" button that opens the existing install-hint sheet (iPhone, with "Not now" to dismiss for 14 days). Plus a secondary "Browse the library" link.
    - Installed, already dismissed, or not installable: h2 "Ready when you are", body line, button "Browse the library". No install text at all.
@@ -183,6 +186,81 @@ No layout change. It picks up the new tokens (type, colour, radius) and the new 
 - Reduced motion: there is no motion in the redesign except the existing sheet and toast fades. Gradients are static.
 - Increased contrast and forced colours: band edges and tags get a visible border so shapes are still there without the gradient.
 - All text on gradients meets AA (Sable gives pairs; Iris signs off before release).
+
+## Booking page (/book/)
+
+**Who and what.** A solo business owner, usually on a phone, who has just read a pricing or offer piece (or opened the site cold) and thinks "I'd like someone to look at mine." They want to know three things before they tap: what this is, whether it is a sales pitch, and how little effort it takes. The owner wants a free 20-minute intro call that assesses the client's needs. Goal: from the page, one tap to the scheduler.
+
+**Owner decisions (fixed).** Path `/book/`. Editorial style from Sable's classes (no new classes needed; every class below is in the contract at the top of `src/styles/components.css`). The button links OUT to an external scheduler (Google Calendar appointment schedule, Cal.com or Calendly). No embed: the CSP has `frame-src 'none'`.
+
+**The scheduler URL.** One constant, `BOOKING_URL`, exported from `src/lib/site.ts` (Remy creates it, empty string for now). Booking is "open" only when it is a non-empty string starting with `https://`. Anything else (empty, `http://`, malformed) counts as "soon" and the build logs a warning. The URL is public by nature; it is not a secret.
+
+### The button: label, tab, hint
+
+- **Label:** "Book your free 20-minute call". It says what happens (you book), what it costs (free) and how long (20 minutes).
+- **Same tab, no `target="_blank"`.** Why: (1) a new tab nobody asked for is disorienting, and on phones the Back button is how people return; with one tab, Back from the scheduler lands on `/book/` where they left it. (2) In the installed Home Screen app there are no visible tabs, so a new window is harder to find and close than a Back gesture. How the installed app presents a link to another origin differs by platform and I have not verified it; Pip checks on a real iPhone and Android phone (see Needs). (3) WCAG 3.2.5 favours predictable changes of context, and we tell people before they go.
+- **Cross-origin hint for screen readers:** the link's content is the label plus `<span class="sr-only"> (opens booking site)</span>` (note the leading space). Sighted users get the same information from the visible line under the button (`book.cta.note`: "You'll go to a separate booking site, where you pick a time that suits you."). The hint is added only when the URL's origin differs from the site's origin (always true for the three schedulers; the check keeps it correct if the owner later hosts a page on the same site).
+- It is a real `<a class="btn btn--primary">`, not a `<button>`: it navigates. At least 44 px high, wraps at 200% text, never truncated. No `rel` tricks needed for same-tab navigation.
+
+### Section order
+
+All sections inside `<main id="main" tabindex="-1">`. Hero sits outside `.container`; the sections sit inside `.container` (reading width) and use the section pattern (optional kicker `<p class="kicker">`, then `<h2 class="section-title">`).
+
+| # | Section | Markup | Notes |
+|---|---|---|---|
+| 1 | Hero | `.hero.hero--cool`, `.hero__inner`, `<p class="hero__kicker">`, `<h1 class="hero__title">` with one `<em>`, `<p class="hero__lede">`, `.hero__actions` | Live: the primary button. Soon: a non-link `.tag` "Booking opens soon" (text, not a button) |
+| 2 | Who it's for | `<section aria-labelledby>`, kicker, h2, one paragraph | |
+| 3 | What we'll cover in 20 minutes | h2, `<ul>` of 3 items with `<strong>` lead-ins (house style) | Mentions the worksheet or offer if they bring one, as a welcome extra |
+| 4 | You'll leave with | `.panel.panel--outcome`, `<h2 class="kicker">` (as on the Home mission band), `<p class="panel__lede">` | Same look as the library item outcome box |
+| 5 | Before the call | h2, intro line, `<ul>` of 3 tips with bold lead-ins, two links to the worksheet item pages, then a details line | All prep is optional; the page says so |
+| 6 | Questions you might have | h2, then 5 x (`<h3>` question, `<p>` answer) | See "FAQ choice" |
+| 7 | Closing band | `.section-band.section-band--warm`, `.section-band__inner`, h2, one line, `.section-band__actions` | Live: button plus note. Soon: see "Soon state". Last element of `<main>` |
+
+Rhythm: cool hero, plain sections, one panel, one warm closing band, black footer. One serif display moment (the hero headline). No images, no stickers.
+
+### FAQ choice: h3 + p, not details/summary
+
+Five short answers that the reader should be able to scan and that people ask exactly because they are nervous; hiding them behind taps costs a tap per answer and hides text from page search. h3 + p needs no JavaScript, no `aria-expanded` state, works at 200% text and in forced colours, and keeps every answer in the heading outline for screen reader users. Revisit if the FAQ grows past about eight questions.
+
+### Heading outline (one h1, no skipped levels)
+
+h1 (hero), h2 Who it's for, h2 What we'll cover in 20 minutes, h2 You'll leave with, h2 Before the call, h2 Questions you might have (with five h3), h2 closing band title.
+
+### States (every one specified)
+
+| State | What shows |
+|---|---|
+| Open (BOOKING_URL set, online) | Everything above. Hero and closing band each have the button. Same label and same URL both times |
+| Soon (BOOKING_URL empty or invalid) | Hero: `.tag` "Booking opens soon" in place of the button (no link, no disabled button). Sections 2 to 6 unchanged, because the page is still useful reading. Section 7 becomes the soon band: h2 `book.soon.title`, `book.soon.body`, primary button "Browse the library" (to `/library/`) and secondary link "Read: Price your first offer" (to `/library/price-your-first-offer/`; omitted if that item does not exist at build time). FAQ answers that refer to the booking site still read true (see copy). No external link anywhere on the page. The Home section 6b is omitted; header and footer keep "Book a call" so the page stays reachable, and it is honest when it gets there |
+| Loading | Static page, no spinner. The scheduler's own loading is outside our control; the tap navigates in the same tab |
+| Error | We make no request, so there is no runtime error. The two failures are: a bad `BOOKING_URL` (treated as Soon, build warning) and the scheduler not loading after the tap (outside the app; Back returns to `/book/`). `<!-- TODO(owner): a fallback contact (for example an email address) for when the scheduler fails -->` goes under the button note if the owner wants one |
+| Offline | The page is static and precached (Pip), so it reads fully. Global banner `offline.banner` shows. The button gets `aria-disabled="true"`, a click is prevented, it stays focusable, and the note under it reads `offline.linkNote` ("You're offline. This link needs internet."), announced once through `#live-status`. On `online` it is enabled and the note goes back to `book.cta.note`. The connection check is a hint (`navigator.onLine`); the real failure is the browser's own error page after the tap, which we cannot prevent |
+| Installed app (standalone) | Same page and same label. Not verified: how the OS shows the scheduler. Pip tests |
+
+### Accessibility checklist for this page
+
+- Exactly one `h1`; sections are `<section aria-labelledby>`; no `nav` added on this page.
+- All text on the hero and band uses Sable's checked pairs; Iris signs off the cool hero and warm band in light, dark and increased contrast.
+- The italic word is one `<em>`; the headline reads fine without italics.
+- Targets 44 px: both buttons, the two worksheet links (a `.link-list` or inline links inside bullets that have 44 px line boxes via padding), header and footer links.
+- At 200% text: hero and band grow, buttons wrap, the FAQ is plain text. No fixed heights.
+- State is never colour alone: "Booking opens soon" is words in a `.tag`; the offline note is text.
+- Focus: normal page load, so focus starts at the top; the skip link works. No focus trapping, no dialog on this page.
+- Reduced motion: no motion on this page.
+
+### Build list for Remy
+
+1. `src/lib/site.ts`: `export const BOOKING_URL = '';` plus a small helper `bookingOpen` (non-empty and starts with `https://`) and `bookingIsExternal` (origin differs from `Astro.site`/the site origin). Build warning when `BOOKING_URL` is non-empty but not `https://`.
+2. `src/pages/book.astro` using `Base.astro`, built as `/book/` like the other pages. Title and meta description from `book.meta.*` in copy.md. All strings from copy.md `book.*`; placeholders stay as HTML comments in the template (`<!-- TODO(owner): ... -->`) next to the sentence they belong to. The page must read true with every TODO unfilled.
+3. The button as specified above (`<a class="btn btn--primary">`, no `target`, sr-only hint when cross-origin). The same component is used in the hero and the closing band.
+4. Soon state as a branch on `bookingOpen`: no external `href` is rendered at all in that branch.
+5. Offline handling: a few lines of client JS that toggles `aria-disabled` and the note on the `online`/`offline` events and writes to `#live-status`. No extra files if it can live in an existing script.
+6. Header: "Book a call" at the end of the desktop row, `.btn.btn--secondary` with `.show-wide`, `aria-current="page"` on `/book/`. Footer: "Book a call" as the last link of "The app" column. Both use the short label `nav.book`.
+7. Home: section 6b (plain `.panel`, kicker, h2, one line, primary button "Book a free 20-minute call" to `/book/`), rendered only when `bookingOpen`.
+8. `src/pages/book.astro` must not import any embed or script from the scheduler. The CSP stays as is.
+9. Needs from others (see report): Pip precaches `/book/` and checks the installed-app behaviour; Iris reviews; Tess adds tests (soon state has no external link; open state has no `target`, has the hint; one `h1`; header, footer and Home entries exist).
+
+**Labels, for consistency across the site.** "Book your free 20-minute call" is the scheduler button on `/book/`. "Book a free 20-minute call" is the label used by library `next_step` links and the Home button, because they lead to `/book/` (Hazel's wording, kept). "Book a call" is the short label for the header and footer where space is tight.
 
 ## Page-by-page purpose and outline
 
