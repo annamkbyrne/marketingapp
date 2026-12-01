@@ -6,8 +6,8 @@
  *   <head>
  *     <link rel="manifest" href="/manifest.webmanifest">
  *     <link rel="apple-touch-icon" href="/icons/apple-touch-icon-180.png">
- *     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f5">
- *     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1113">
+ *     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fffdf9">
+ *     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0e13">
  *     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  *   </head>
  *   Install elements (all optional; every element that matches is handled, so Home and the footer can each have their own):

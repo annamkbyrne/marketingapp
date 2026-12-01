@@ -22,17 +22,31 @@ First build of The Solo Journal. No version has been released yet.
 - Decision records for the static front end with Netlify Functions (ADR 0001), Supabase Auth for the console (ADR 0002), the v1 build decisions (ADR 0003) and the Wave 3 console decisions (ADR 0004).
 - Owner guides: a go-live checklist, Deploy Preview checks, and the optional `SUPABASE_CUSTOM_DOMAIN` and `CONSOLE_OWNER_IDS` variables.
 - Owner guide notes on what to do when a reply shows **Keep going**, and when a proposal stays on **Publishing...**.
+- Home card **Continue where you left off**: links to the training lesson you opened last on this device.
+- Install sheet, **Install on your phone**: one place for the iPhone and Android steps. It opens from the Home band, the footer and the iPhone hint.
+- Fraunces (display serif) and Inter (body text) are self-hosted, so no font request goes to another site.
 
 ### Changed
 
+- Editorial magazine style (owner request, 2026-12-01). Serif headings, gradient bands, card grids with a black rule above each card, square corners, warm off-white pages and near-black text. This replaces the Apple Liquid Glass look.
+- Resources are labelled **Download** on cards and item pages. File names and web addresses still use `resource`.
+- The footer is black on every page. It has links to every section, the install buttons and a small print line.
+- The tab bar is hidden from 768 px wide. At that width and up, the header shows all six links instead.
+- The install hint remembers a dismissal for 14 days.
+- Service worker cache `v3`. Fonts are cached on first use. The library filter links (`?type=`) work offline.
 - Agents can propose changes only to library items: blogs, articles, trainings and resources in `content/`. They can no longer propose changes to the owner guides, the site code or the settings.
 - The server checks the content of each proposal when it is saved, and refuses content that fails the check.
 - A long chat reply stops at a safe point and shows a **Keep going** card. Select it to continue in the same chat. Background jobs are deferred.
 - Owner guides: `SUPABASE_URL` is always the Supabase Project URL, even with a custom domain. A Supabase custom domain goes in `SUPABASE_CUSTOM_DOMAIN`, which adds that domain as a second accepted sign-in token issuer. Leave it out if you do not use a custom domain. The Supabase setup guide has one optional section for it, with the Google callback and Content Security Policy steps.
 - The console accepts only `https://<project-ref>.supabase.co` as `SUPABASE_URL`. A wrong value shows "not configured".
 
+### Removed
+
+- The Liquid Glass look: the glass tab bar, toasts and sheets. The frosted tint stays on the sticky header only, with a solid fallback.
+
 ### Fixed
 
+- Long headings wrap instead of overflowing on narrow screens.
 - Owner guides: the approve steps and the proposal status now use the console's own labels (**Approve...**, **Approve and commit N files**, **Publishing...**).
 - Accessibility, forced colors: controls and focus rings stay visible when the system forces colors.
 - Accessibility, focus not obscured: a focused control is no longer covered by the sticky header or the tab bar at normal text size. See Known issues for 320 px with 200% text.
@@ -53,13 +67,12 @@ First build of The Solo Journal. No version has been released yet.
 ### Known issues
 
 1. Slug collisions (R4, low): a new item's slug is checked only when the proposal is made, not again at approve.
-2. The `/resources/` heading (h2) overflows at 320 px with 200% text.
-3. The header scroll padding is about 18 px short at 320 px with 200% text.
-4. The offline banner sits under the wrapped header on narrow screens.
-5. Tab labels may break mid-word at 320 px with 200% text.
-6. File sizes from 999,950 bytes up show as "1000 KB".
-7. A manual screen-reader pass is still owed.
-8. Real iOS Safari and Android devices are not yet tested. The end-to-end suite runs in Chromium with phone-sized viewports.
+2. The header scroll padding is about 18 px short at 320 px with 200% text.
+3. The offline banner sits under the wrapped header on narrow screens.
+4. Tab labels may break mid-word at 320 px with 200% text.
+5. File sizes from 999,950 bytes up show as "1000 KB".
+6. A manual screen-reader pass is still owed.
+7. Real iOS Safari and Android devices are not yet tested. The end-to-end suite runs in Chromium with phone-sized viewports.
 
 ### Before go-live
 

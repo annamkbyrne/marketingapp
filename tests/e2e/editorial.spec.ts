@@ -215,11 +215,15 @@ test.describe("footer on a phone", () => {
           const el = document.querySelectorAll("footer a")[idx] as HTMLElement;
           const a = el.getBoundingClientRect();
           const bar = (document.querySelector(".tabbar") as HTMLElement).getBoundingClientRect();
-          const hit = document.elementFromPoint(a.left + a.width / 2, a.top + a.height / 2);
-          return { bottom: a.bottom, barTop: bar.top, top: a.top, hitIsLink: !!hit && (hit === el || el.contains(hit)), active: document.activeElement === el, text: el.textContent?.trim() };
+          // An inline link can wrap onto two lines; its bounding box centre may sit in a gap, so test each line box.
+          const hitIsLink = [...el.getClientRects()].every((q) => {
+            const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+            return !!hit && (hit === el || el.contains(hit));
+          });
+          return { bottom: a.bottom, barTop: bar.top, top: a.top, hitIsLink, active: document.activeElement === el, text: el.textContent?.trim() };
         }, i);
         expect(r.active, `link ${i} (${r.text}) focused`).toBe(true);
-        expect(r.hitIsLink, `link ${i} (${r.text}) is the topmost element at its centre`).toBe(true);
+        expect(r.hitIsLink, `link ${i} (${r.text}) is the topmost element at the centre of each of its line boxes`).toBe(true);
         expect(r.bottom, `link ${i} (${r.text}) bottom ${r.bottom} vs tab bar top ${r.barTop}`).toBeLessThanOrEqual(r.barTop);
         expect(r.top).toBeGreaterThanOrEqual(0);
       }

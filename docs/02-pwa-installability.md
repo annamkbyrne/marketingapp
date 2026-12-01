@@ -89,7 +89,7 @@ Use `env(safe-area-inset-*)` padding in CSS so content clears the notch and home
 
 - **Dismissal lasts 14 days.** It is stored in `localStorage` (`sj-ios-hint-dismissed`) as a timestamp. After 14 days the hint and the Home band come back.
 - **State hook:** `<html data-install-state="available">` or `"none"` is set on load and on every change. A `sj:install-state` event fires on `document` with `detail: { state }`. `available` means an install action exists right now. The Home band uses this to switch its title and text (CSS only).
-- The install sheet (`dialog#install-sheet`) is opened by any `[data-open-install-sheet]` button. The sheet is plain HTML and steps. `pwa.js` does not decide when it opens.
+- The install sheet (`dialog#install-sheet`) is opened by any `[data-open-install-sheet]` button. `src/scripts/install-sheet.js` opens and closes it. `pwa.js` only decides which buttons are visible.
 
 ## Offline: the service worker
 
