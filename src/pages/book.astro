@@ -20,9 +20,9 @@ const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
         {bookingOpen ? <BookButton /> : <span class="tag">Booking opens soon</span>}
       </div>
       {bookingOpen && (
-        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.<!-- TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. --></p>
+        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.{/* TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. */}</p>
       )}
-      <!-- TODO(owner): a fallback contact (for example an email address) for when the scheduler fails -->
+      {/* TODO(owner): a fallback contact (for example an email address) for when the scheduler fails */}
     </div>
   </section>
 
@@ -59,22 +59,22 @@ const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
         <li><strong>Bring your offer, however rough.</strong> A one-page offer from the <a href="/library/first-offer-worksheet/">First offer worksheet</a> is perfect. A few lines in your notes app is fine too, and we'll look at it together and pick your next step.</li>
         <li><strong>Think of one question.</strong> What would you most like answered by the end? Write it down so you don't forget it on the call.</li>
       </ul>
-      <!-- TODO(owner): how we'll talk (video link, phone, other), and the time zone, in one sentence, e.g. "We'll talk on a video call; the link arrives in your confirmation." Add only what is true. -->
+      {/* TODO(owner): how we'll talk (video link, phone, other), and the time zone, in one sentence, e.g. "We'll talk on a video call; the link arrives in your confirmation." Add only what is true. */}
     </section>
 
     <section aria-labelledby="book-faq">
       <h2 class="section-title" id="book-faq">Questions you might have</h2>
       <div class="stack">
         <h3>Is it really free?</h3>
-        <p>Yes. The call costs nothing, and booking it doesn't ask for payment details.<!-- TODO(owner): confirm the scheduler is set up so it never asks for a card or payment. --></p>
+        <p>Yes. The call costs nothing, and booking it doesn't ask for payment details.{/* TODO(owner): confirm the scheduler is set up so it never asks for a card or payment. */}</p>
         <h3>Is this a sales call?</h3>
-        <p>It's an assessment first. I'll look at your situation and tell you what I see. If working together would help, I'll say so and explain what it could look like. If it wouldn't, or I'm not the right person, I'll say that instead. You don't have to decide anything on the call.<!-- TODO(owner): confirm this describes how you run the call. --></p>
+        <p>It's an assessment first. I'll look at your situation and tell you what I see. If working together would help, I'll say so and explain what it could look like. If it wouldn't, or I'm not the right person, I'll say that instead. You don't have to decide anything on the call.{/* TODO(owner): confirm this describes how you run the call. */}</p>
         <h3>What if I'm not sure what I need?</h3>
         <p>That's what the call is for. Bring whatever you have: a rough idea, a price you're unsure of, an offer that isn't selling. We'll work out the rest together.</p>
         <h3>How do I reschedule?</h3>
-        <p>After you book, the booking site sends you a confirmation. It has a link to change the time or cancel. Please do that as early as you can so someone else can use the slot.<!-- TODO(owner): confirm your scheduler's confirmation email includes a change or cancel link, and say how far ahead you'd like notice. --></p>
+        <p>After you book, the booking site sends you a confirmation. It has a link to change the time or cancel. Please do that as early as you can so someone else can use the slot.{/* TODO(owner): confirm your scheduler's confirmation email includes a change or cancel link, and say how far ahead you'd like notice. */}</p>
         <h3>What happens after the call?</h3>
-        <p>You'll have your one next step, and it's yours to take or leave. If we both think working together makes sense, we can talk about that then.<!-- TODO(owner): what you send after the call (for example a short written recap) and how a follow-up works. --></p>
+        <p>You'll have your one next step, and it's yours to take or leave. If we both think working together makes sense, we can talk about that then.{/* TODO(owner): what you send after the call (for example a short written recap) and how a follow-up works. */}</p>
       </div>
     </section>
   </div>
