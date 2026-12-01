@@ -1,27 +1,36 @@
 /* The Solo Journal: component styles (Sable, ui-designer-apple-liquid-glass)
-   Plain CSS, no framework. Import after tokens.css. Semantic tokens only, never raw hex.
-   Markup snippets for every class: docs/design/visual-spec.md.
+   EDITORIAL MAGAZINE system (rebrand, owner request 2026-12-01). Plain CSS, no framework.
+   Import after tokens.css. Semantic tokens only, never raw hex. Spec and markup: docs/design/visual-spec.md.
 
-   CLASS INDEX (BEM-style: block, block__element, block--modifier)
-   Layout     .skip-link  .app-main  .container  .container--wide  .stack  .cluster  .prose  .link-list  .sr-only (= .visually-hidden)  .muted  .icon
-   Chips      .chip (label) > input[type=radio].visually-hidden + span
-   Header     .site-header  .site-header__inner  .site-header__brand  .site-header__nav
-   Footer     .site-footer  .site-footer__inner  .site-footer__nav
-   Tab bar    .tabbar (glass)  .tabbar__list  .tabbar__link  .tabbar__icon  .tabbar__label    (active: aria-current="page")
-   Buttons    .btn  + .btn--primary | .btn--secondary | .btn--destructive  + .btn--block      .icon-btn
-              (disabled: disabled or aria-disabled="true"; busy: aria-busy="true" + .spinner)
-   Cards      .card  .card--article (.card__media .card__body .card__meta .card__title .card__link .card__summary)
+   CLASS CONTRACT FOR REMY (BEM-style: block, block__element, block--modifier)
+   Layout     .skip-link  .app-main  .container (42rem reading)  .container--wide (72rem)  .stack  .cluster  .prose  .link-list
+              .sr-only (= .visually-hidden)  .muted  .icon  .show-wide (hidden under 48rem)
+   Type       h1-h3 are the display serif. <em> inside a heading, .hero__title, .section-title or .section-band__statement is italic.
+              .kicker (= .card__kicker, .hero__kicker)  small ALL-CAPS tracked label (write sentence case in the DOM)
+              .section-title  serif section heading (use on the h2)      .section-head  row: title left, "See all" link right (wraps)
+   Hero       .hero + .hero--warm | .hero--cool  (+ .hero--compact for inner pages)  (+ .hero--flip mirrors the gradient)
+              .hero__inner (content wrapper)  .hero__kicker  .hero__title (the h1; <em> = one italic word)  .hero__lede  .hero__actions
+              Put .hero OUTSIDE .container so it runs edge to edge.
+   Band       .section-band + .section-band--warm | .section-band--cool  (+ .section-band--flip)  .section-band__inner
+              .section-band__statement (large serif paragraph with one <em>)  .section-band__actions
+   Tags       .tag  chartreuse pill, black text (section label; also <a class="tag"> and <label class="tag"><input type="radio" class="visually-hidden"><span>Text</span></label>)
+              selected radio = black fill + white text + check mark + bold (:has(input:checked)); focus ring via :has(input:focus-visible)
+   Cards      .card-grid (1 column, 2 from 37.5rem, 3 from 60rem; may be a <ul>)
+              .card  .card--article (.card__media[--warm|--cool] .card__body .card__kicker .card__meta .card__title .card__link .card__summary)
               .card--agent (.agent-card__avatar .agent-card__name .agent-card__personality .agent-card__knowledge)
-              .panel (sign-in and other form panels)  .divider
+              .panel  .panel--outcome (.panel__lede)  .divider
+   Buttons    .btn + .btn--primary | .btn--secondary | .btn--destructive  + .btn--block      .icon-btn
+              (disabled: disabled or aria-disabled="true"; busy: aria-busy="true" + .spinner)
+   Chips      .chip (older filter control; .tag with a radio replaces it on the Library page)
+   Header     .site-header  .site-header__inner  .site-header__brand  .site-header__nav
+   Footer     footer.footer--ink (= .site-footer)  .footer__inner  .footer__brand  .footer__tagline  .footer__cols  .footer__label
+              .footer__list  .footer__row  .footer__small      (older names .site-footer__inner / __nav still work)
+   Tab bar    .tabbar  (+ .tabbar--mobile-only hides it from 48rem and removes its clearance)  .tabbar__list  .tabbar__link  .tabbar__icon  .tabbar__label
    Forms      .field  .label  .input  .textarea  .field__hint  .field__error
    Badges     .badge  + .badge--opus | .badge--sonnet | .badge--haiku
-   Toasts     .toast-region  .toast  + .toast--success | .toast--error | .toast--info  (.toast__icon .toast__text .toast__action)
+   Toasts     .toast-region  .toast  + .toast--success | .toast--error | .toast--info
    Sheet      dialog.sheet  .sheet__content  .sheet__grabber  .sheet__title  .sheet__body  .sheet__actions
-   Chat       .chat  .bubble  + .bubble--user | .bubble--agent  (.bubble__who .bubble__text)  .typing  .chat-compose
-   Diff       .diff  .diff__file  .diff__path  .diff__counts  .diff__scroll  .diff__body
-              .diff__row + .diff__row--add | .diff__row--del | .diff__row--ctx   (.diff__num .diff__sign .diff__code)
-   Banners    .install-banner  .offline-banner  .empty-state  .spinner
-   Glass      .glass (+ .glass--thick) is the shared material. Only chrome uses it: tab bar, toasts, sheets.
+   Chat, diff, banners, states: unchanged class names (see visual-spec.md).
 */
 
 /* ================= Base ================= */
@@ -47,13 +56,20 @@ body {
 }
 body:has(dialog[open]) { overflow: hidden; }
 
-h1, h2, h3, h4 { margin: 0; line-height: var(--leading-tight); font-weight: var(--weight-bold); }
-h1 { font-size: var(--text-title1); }
+h1, h2, h3, h4 {
+  margin: 0; font-family: var(--font-display); font-weight: var(--weight-regular);
+  line-height: var(--leading-tight); letter-spacing: -0.01em; text-wrap: balance;
+}
+h4 { font-family: var(--font-body); font-weight: var(--weight-semibold); letter-spacing: 0; }
+/* Iris open minor: long words and URLs in headings wrap instead of forcing sideways scroll (1.4.10). */
+h1, h2, h3 { overflow-wrap: anywhere; }
+h1 { font-size: var(--text-title1); letter-spacing: -0.02em; }
 h2 { font-size: var(--text-title2); }
-h3 { font-size: var(--text-title3); font-weight: var(--weight-semibold); }
+h3 { font-size: var(--text-title3); }
+h1 em, h2 em, h3 em, .hero__title em, .section-title em, .section-band__statement em { font-style: italic; }
 p { margin: 0; }
 img, svg { max-width: 100%; }
-a { color: var(--color-accent); text-underline-offset: 0.18em; }
+a { color: var(--color-accent); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 
 /* Focus ring: always visible, never removed. */
 :focus-visible { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
@@ -65,26 +81,38 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
   clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
+/* Small ALL-CAPS tracked label. Text in the DOM is sentence case. 12 px, muted ink: 9:1 on page and surface. */
+.kicker, .card__kicker, .hero__kicker, .footer__label {
+  margin: 0; font-family: var(--font-body); font-size: var(--text-caption); font-weight: var(--weight-semibold);
+  line-height: 1.4; letter-spacing: var(--tracking-kicker); text-transform: uppercase; color: var(--color-text-muted);
+}
+.section-title { font-size: var(--text-display-2); font-weight: var(--weight-light); line-height: var(--leading-display); letter-spacing: -0.02em; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-6); }
+.show-wide { display: none; }
+@media (min-width: 48rem) { .show-wide { display: revert; } }
+
 /* ================= Layout ================= */
 .skip-link {
   position: fixed; top: var(--space-2); left: var(--space-2); z-index: 100;
-  padding: var(--space-3) var(--space-4); border-radius: var(--radius-pill);
-  background: var(--color-accent); color: var(--color-on-accent); font-weight: var(--weight-semibold);
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-btn);
+  background: var(--color-ink); color: var(--color-on-ink); font-weight: var(--weight-semibold);
   transform: translateY(-200%);
 }
 .skip-link:focus { transform: none; }
 
-/* Main content: leaves room for the floating tab bar. */
-.app-main { padding-bottom: calc(var(--tabbar-clearance) + var(--space-6)); }
+/* Main content. The footer carries the tab-bar clearance now (so black runs to the bottom edge), not main. */
+.app-main { padding-bottom: var(--space-6); }
 .container { width: 100%; max-width: var(--measure); margin-inline: auto; padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right)); }
 .container--wide { max-width: var(--measure-wide); }
 .stack > * + * { margin-top: var(--stack-gap, var(--space-4)); }
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
-.prose { max-width: 65ch; }
-.prose > * + * { margin-top: var(--space-4); }
-.prose h2 { margin-top: var(--space-8); }
-.prose h3 { margin-top: var(--space-6); }
+/* Prose: serif headings (inherited), sans body, comfortable measure. */
+.prose { max-width: 65ch; font-size: var(--text-body); line-height: var(--leading-prose); }
+.prose > * + * { margin-top: var(--space-5); }
+.prose h2 { margin-top: var(--space-10); }
+.prose h3 { margin-top: var(--space-8); }
+.prose h2 + *, .prose h3 + * { margin-top: var(--space-3); }
 .prose ul, .prose ol { padding-inline-start: 1.25em; }
 .prose li + li { margin-top: var(--space-2); }
 .prose a { text-decoration: underline; }
@@ -92,7 +120,10 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 /* Standalone link lists (e.g. /resources/): each link is a 44 px target (WCAG 2.5.8 goal), long URLs wrap. */
 .link-list li { padding-block: var(--space-1); }
 .link-list a { display: inline-flex; align-items: center; min-height: var(--target-min); overflow-wrap: anywhere; }
-.prose blockquote { margin-inline: 0; padding-inline-start: var(--space-4); border-inline-start: 3px solid var(--color-border-strong); }
+.prose blockquote {
+  margin-inline: 0; padding-inline-start: var(--space-5); border-inline-start: 3px solid var(--color-ink);
+  font-family: var(--font-display); font-style: italic; font-size: var(--text-title3); line-height: 1.4;
+}
 .prose img { height: auto; border-radius: var(--radius-md); }
 .prose code, .prose pre { font-family: var(--font-mono); font-size: var(--text-code); }
 /* Inline code (not code blocks) wraps anywhere so long paths and URLs never force sideways scroll (1.4.10).
@@ -100,11 +131,13 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 :not(pre) > code { overflow-wrap: anywhere; }
 .prose pre { overflow-x: auto; padding: var(--space-4); background: var(--color-surface-sunken); border-radius: var(--radius-md); }
 
-/* ================= Header (solid: it is chrome but the reading context stays calm) ================= */
+/* ================= Header: sticky; optional frosted tint with a solid fallback (tokens.css) ================= */
 .site-header {
   position: sticky; top: 0; z-index: 20;
   padding-top: env(safe-area-inset-top);
-  background: var(--color-bg); border-bottom: 1px solid var(--color-border);
+  background: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter); backdrop-filter: var(--material-filter);
+  border-bottom: 1px solid var(--color-border);
 }
 .site-header__inner {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3);   /* wraps at 200% text (1.4.4, 1.4.10) */
@@ -113,15 +146,18 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 }
 .site-header__brand {
   display: inline-flex; align-items: center; min-height: var(--target-min);
-  color: var(--color-text); text-decoration: none; font-size: var(--text-title3); font-weight: var(--weight-bold);
+  color: var(--color-text); text-decoration: none;
+  font-family: var(--font-display); font-size: 1.5rem; font-weight: var(--weight-regular); letter-spacing: -0.01em;
 }
 .site-header__nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
-.site-header__nav a, .site-footer__nav a {
+.site-header__nav a {
   display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-3);
-  border-radius: var(--radius-pill); color: var(--color-text); text-decoration: none;
-  font-size: var(--text-callout); font-weight: var(--weight-medium);
+  color: var(--color-text); text-decoration: none;
+  font-size: var(--text-footnote); font-weight: var(--weight-semibold); letter-spacing: 0.08em; text-transform: uppercase;
 }
-.site-header__nav a[aria-current="page"], .site-footer__nav a[aria-current="page"] { background: var(--color-accent-tint); color: var(--color-accent); font-weight: var(--weight-semibold); }
+@media (hover: hover) { .site-header__nav a:hover { text-decoration: underline; text-underline-offset: 0.3em; } }
+/* Current page: thick underline + semibold, never colour alone. */
+.site-header__nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; }
 /* A wrapped header can be tall. On short viewports (landscape phones, 200% zoom, large text; rem media queries
    follow the user's text size) it stops sticking, so it can never cover a focused element (WCAG 2.4.11). */
 @media (max-height: 40rem) {
@@ -130,33 +166,60 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
   html { scroll-padding-top: var(--space-4); }
 }
 
-/* ================= Footer ================= */
-.site-footer { margin-top: var(--space-12); border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--text-footnote); }
-.site-footer__inner {
-  max-width: var(--measure-wide); margin-inline: auto; padding: var(--space-6) max(var(--space-4), env(safe-area-inset-left));
-  /* WCAG 2.4.11: the last line must scroll clear of the fixed tab bar. The bar is shown at every width
-     (it is centred and capped at 30rem on desktop), so this applies at every width. */
+/* ================= Footer: bold black, white text, edge to edge ================= */
+/* The footer element itself carries the bottom padding that clears the fixed tab bar, so the black runs to the
+   bottom edge of the page with no light strip under the bar. The bar is shown at every width unless
+   .tabbar--mobile-only is used (then the clearance tokens drop to 0 from 48rem). */
+.site-footer, .footer--ink {
+  --color-focus: var(--color-focus-on-ink);   /* focus ring on black: #9db4ff, 9.7:1 on #0b0b0d */
+  margin-top: var(--space-16); background: var(--color-footer-bg); color: var(--color-on-footer);
+  border-top: 1px solid var(--color-footer-line); font-size: var(--text-callout);
   padding-bottom: calc(var(--tabbar-clearance) + var(--space-4));
 }
-.site-footer__nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
-.site-footer__nav a { color: var(--color-text-muted); }
-
-/* ================= Glass material (controls layer only) ================= */
-.glass, .tabbar, .toast, .sheet {
-  background: var(--material-bg);
-  color: var(--color-text);
-  border: 1px solid var(--material-border);
-  box-shadow: inset 0 1px 0 var(--material-highlight), 0 0 0 1px var(--material-ring), var(--material-shadow);
-  -webkit-backdrop-filter: var(--material-filter);
-  backdrop-filter: var(--material-filter);
+.app-main:has(> .section-band:last-child) + .site-footer,
+.app-main:has(> .section-band:last-child) + .footer--ink { margin-top: 0; }
+.site-footer__inner, .footer__inner {
+  max-width: var(--measure-wide); margin-inline: auto; display: grid; gap: var(--space-8);
+  padding: var(--space-10) max(var(--space-4), env(safe-area-inset-right)) 0 max(var(--space-4), env(safe-area-inset-left));
 }
-.glass--thick, .toast, .sheet { background: var(--material-bg-thick); }
+.site-footer a, .footer--ink a { color: var(--color-on-footer); text-decoration: underline; text-underline-offset: 0.2em; }
+.site-footer a.btn, .footer--ink a.btn { text-decoration: none; }
+.site-footer .kicker, .site-footer .footer__label, .footer--ink .footer__label { color: var(--color-footer-muted); }
+.footer__brand {
+  display: inline-block; font-family: var(--font-display); font-size: var(--text-title1); font-weight: var(--weight-light);
+  line-height: var(--leading-display); text-decoration: none !important; overflow-wrap: anywhere;
+}
+.footer__brand em { font-style: italic; }
+.footer__tagline, .footer__small { margin: 0; color: var(--color-footer-muted); }
+.footer__small { font-size: var(--text-footnote); }
+.footer__small a { color: var(--color-on-footer); }
+/* Two columns from 20rem of viewport; at 200% text 20rem is 640 px, so a phone gets one column. */
+.footer__cols { display: grid; gap: var(--space-6); }
+@media (min-width: 20rem) { .footer__cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.footer__list, .site-footer__nav ul { display: grid; gap: 0; margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.site-footer__nav ul { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0 0 var(--space-3); }
+.footer__list a, .site-footer__nav a { display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: 0; overflow-wrap: anywhere; }
+.site-footer__nav a { padding-inline: var(--space-3) 0; }
+.footer__list a[aria-current="page"], .site-footer__nav a[aria-current="page"] { font-weight: var(--weight-bold); text-decoration-thickness: 3px; }
+.footer__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+/* Secondary button on black: white outline, white text. */
+.site-footer .btn--secondary, .footer--ink .btn--secondary {
+  --btn-fg: var(--color-on-footer); --btn-line: var(--color-on-footer); --btn-hover: rgb(255 255 255 / 0.16);
+  text-decoration: none;
+}
+@media (min-width: 48rem) {
+  .site-footer__inner, .footer__inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-10); }
+  .footer__inner > .footer__row, .footer__inner > .footer__small { grid-column: 1 / -1; }
+}
 
-/* ================= Tab bar ================= */
+/* ================= Tab bar: floating black pill, chartreuse current tab ================= */
 .tabbar {
+  --color-focus: var(--color-focus-on-ink);
   position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--tabbar-offset);
   width: min(30rem, calc(100% - 2 * max(var(--space-4), env(safe-area-inset-left))));
   margin-inline: auto; padding: var(--space-1); border-radius: var(--radius-pill);
+  background: var(--tabbar-bg); color: var(--tabbar-fg); border: 1px solid var(--tabbar-border);
+  box-shadow: var(--shadow-pop);
 }
 /* The grid items are the <li>s. With plain 1fr their automatic minimum is the widest unbreakable label, so at
    200% text the four tabs asked for 355 px whatever the viewport (1.4.4, 1.4.10). minmax(0, 1fr) lets the
@@ -166,38 +229,53 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .tabbar__link {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-height: calc(var(--tabbar-h) - 2 * var(--space-1)); min-width: min(var(--target-min), 100%);
-  border-radius: var(--radius-pill); color: var(--color-text-muted); text-decoration: none;
+  border-radius: var(--radius-pill); color: var(--tabbar-fg); text-decoration: none;
   font-size: var(--text-caption); font-weight: var(--weight-semibold); line-height: 1.2;
   transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 .tabbar__icon { width: 1.5rem; height: 1.5rem; fill: currentColor; flex: none; }
 .tabbar__label { min-width: 0; max-width: 100%; text-align: center; overflow-wrap: anywhere; }
-.tabbar__link[aria-current="page"] { background: var(--color-accent-tint); color: var(--color-accent); }  /* pill + color + aria, never color alone */
+.tabbar__link[aria-current="page"] { background: var(--tabbar-active-bg); color: var(--tabbar-active-fg); font-weight: var(--weight-bold); }  /* pill + bold + aria, never colour alone */
 .tabbar__link:active { transform: scale(0.96); }
-@media (hover: hover) { .tabbar__link:hover:not([aria-current="page"]) { background: var(--color-hover); } }
+@media (hover: hover) { .tabbar__link:hover:not([aria-current="page"]) { background: var(--tabbar-hover); } }
 /* Large text on a narrow screen. rem in a media query follows the user's text size: 19rem is 304 px at 100%
    (no phone, so the 100% look is untouched) and 608 px at 200%, 456 px at 150%. Only then: smaller bar margins
    and padding give the four tabs more room, so labels wrap less. Height stays at the 44 px minimum or taller. */
 @media (max-width: 19rem) {
   .tabbar { width: min(30rem, calc(100% - 2 * max(var(--space-2), env(safe-area-inset-left)))); padding: 2px; }
 }
+/* Optional: Wren's desktop layout has no tab bar from 768 px. The class hides it and zeroes the clearance tokens,
+   so footer padding and scroll padding shrink with it. rem breakpoint: at 200% text it stays until 1536 px. */
+@media (min-width: 48rem) {
+  .tabbar--mobile-only { display: none; }
+  :root:has(.tabbar--mobile-only) { --tabbar-offset: 0px; --tabbar-total: 0px; --tabbar-clearance: 0px; }
+}
 
-/* ================= Buttons ================= */
+/* ================= Buttons: primary solid ink, secondary thin outline ================= */
 .btn {
   --btn-overlay: transparent;
+  --btn-fg: var(--color-text);
+  --btn-line: var(--color-ink);
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-  min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-5);
-  border: 1px solid transparent; border-radius: var(--radius-pill);
+  min-height: var(--target-min); min-width: var(--target-min); padding: 0 var(--space-6);
+  border: 1px solid transparent; border-radius: var(--radius-btn);
   background-image: linear-gradient(var(--btn-overlay), var(--btn-overlay));
-  font: var(--weight-semibold) var(--text-body)/1.2 var(--font-body);
+  font: var(--weight-semibold) var(--text-callout)/1.2 var(--font-body); letter-spacing: 0.02em;
   text-align: center; text-decoration: none; cursor: pointer; touch-action: manipulation;
   transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out);
 }
-.btn:active { transform: scale(0.97); --btn-overlay: rgb(0 0 0 / 0.12); }
-@media (hover: hover) { .btn:hover { --btn-overlay: rgb(255 255 255 / 0.08); } }
-.btn--primary { background-color: var(--color-accent); color: var(--color-on-accent); }
-.btn--secondary { background-color: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
-.btn--destructive { background-color: var(--color-danger); color: var(--color-on-danger); }
+.btn:active { transform: scale(0.97); }
+.btn--primary { background-color: var(--color-ink); color: var(--color-on-ink); border-color: var(--color-ink); }
+.btn--secondary { background-color: transparent; color: var(--btn-fg); border-color: var(--btn-line); }
+.btn--destructive { background-color: var(--color-danger); color: var(--color-on-danger); border-color: var(--color-danger); }
+@media (hover: hover) {
+  .btn--primary:hover, .btn--destructive:hover { --btn-overlay: var(--color-btn-hover-overlay); }
+  .btn--secondary:hover { --btn-overlay: var(--btn-hover, var(--color-hover)); }
+}
+/* Links styled as buttons keep the colour of the variant (the global link colour must not win). */
+a.btn--primary, a.btn--primary:visited { color: var(--color-on-ink); }
+a.btn--secondary, a.btn--secondary:visited { color: var(--btn-fg); }
+a.btn--destructive, a.btn--destructive:visited { color: var(--color-on-danger); }
 .btn--block { display: flex; width: 100%; }
 .btn:disabled, .btn[aria-disabled="true"] {
   background-color: var(--color-surface-sunken); background-image: none; color: var(--color-text-muted);
@@ -220,28 +298,99 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ================= Cards (solid: content layer) ================= */
+/* ================= Hero and gradient bands (full bleed; text is near-black / near-white on light washes) ================= */
+.hero, .section-band {
+  position: relative; background: var(--color-surface-sunken); color: var(--color-text);
+}
+.hero--warm, .section-band--warm { background: var(--gradient-warm); }
+.hero--cool, .section-band--cool { background: var(--gradient-cool); }
+.hero--warm.hero--flip, .section-band--warm.section-band--flip { background: var(--gradient-warm-flip); }
+.hero--cool.hero--flip, .section-band--cool.section-band--flip { background: var(--gradient-cool-flip); }
+.hero { background: var(--gradient-warm); padding-block: var(--space-12) var(--space-16); }
+.hero--cool { background: var(--gradient-cool); }
+.hero--warm.hero--flip { background: var(--gradient-warm-flip); }
+.hero--cool.hero--flip { background: var(--gradient-cool-flip); }
+.hero--compact { padding-block: var(--space-10) var(--space-12); }
+.hero__inner, .section-band__inner {
+  display: grid; gap: var(--space-4); justify-items: start;
+  width: 100%; max-width: var(--measure-wide); margin-inline: auto;
+  padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+}
+.hero__kicker, .hero .kicker, .section-band .kicker, .section-band .card__kicker { color: var(--color-text-muted); }
+.hero__title {
+  max-width: 14ch; font-size: var(--text-display-1); font-weight: var(--weight-light);
+  line-height: var(--leading-display); letter-spacing: -0.025em;
+}
+.hero--compact .hero__title { max-width: 20ch; font-size: var(--text-display-2); }
+.hero__lede { max-width: 38rem; font-size: var(--text-title3); line-height: 1.45; color: var(--color-text); }
+.hero__actions, .section-band__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+@media (min-width: 48rem) {
+  .hero { padding-block: var(--space-20) var(--space-24); }
+  .hero--compact { padding-block: var(--space-12) var(--space-16); }
+}
+.section-band { padding-block: var(--space-12); }
+@media (min-width: 48rem) { .section-band { padding-block: var(--space-16); } }
+.section-band__statement {
+  max-width: 28ch; font-family: var(--font-display); font-size: var(--text-display-2); font-weight: var(--weight-light);
+  line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; text-wrap: balance;
+}
+.section-band__inner > .card-grid { width: 100%; }
+
+/* ================= Tags: chartreuse pills with black text ================= */
+.tag {
+  position: relative; display: inline-flex; align-items: center; gap: var(--space-2);
+  min-height: 1.75rem; padding: 0.25rem 0.75rem; border-radius: var(--radius-pill);
+  background: var(--color-tag-bg); color: var(--color-on-tag);
+  font-family: var(--font-body); font-size: var(--text-caption); font-weight: var(--weight-semibold);
+  line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;
+}
+/* Interactive tags are real 44 px targets and wrap at 200% text. */
+a.tag, button.tag, label.tag { min-height: var(--target-min); padding-inline: var(--space-4); cursor: pointer; }
+a.tag, a.tag:visited { color: var(--color-on-tag); }
+@media (hover: hover) { a.tag:hover, label.tag:hover { text-decoration: underline; text-underline-offset: 0.25em; } }
+/* Radio inside a tag: selected = black fill + white text + bold + check mark (never colour alone). */
+.tag:has(input:checked) { background: var(--color-ink); color: var(--color-on-ink); font-weight: var(--weight-bold); }
+.tag:has(input:checked)::before { content: "\2713"; content: "\2713" / ""; }
+.tag:has(input:focus-visible) { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
+
+/* ================= Cards ================= */
 .card {
   position: relative; background: var(--color-surface); color: var(--color-text);
   border: 1px solid var(--color-border); border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card); padding: var(--space-4);
+  box-shadow: var(--shadow-card); padding: var(--space-5);
 }
 .panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: var(--space-6); }
+/* Item outcome box: sunken fill, heavy ink rule on the start edge, larger serif sentence. */
+.panel--outcome { background: var(--color-surface-sunken); border: 0; border-inline-start: 4px solid var(--color-ink); border-radius: 0; display: grid; gap: var(--space-2); }
+.panel__lede { font-family: var(--font-display); font-size: var(--text-title3); line-height: 1.35; }
 .divider { display: flex; align-items: center; gap: var(--space-3); color: var(--color-text-muted); font-size: var(--text-footnote); }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--color-border-strong); }
 
-.card--article { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.card__media { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--color-surface-sunken); }
-.card__body { display: grid; gap: var(--space-2); padding: var(--space-4); }
+/* Responsive grid: 1 column, 2 from 37.5rem (600 px), 3 from 60rem (960 px). rem breakpoints follow text size,
+   so at 200% text a phone stays at one column. Never a sideways carousel. */
+.card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-6); margin: 0; padding: 0; list-style: none; }
+.card-grid > * { min-width: 0; }
+@media (min-width: 37.5rem) { .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 60rem) { .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* Magazine card: a black rule on top, image or gradient tile, kicker, serif title, sans excerpt. No box, no shadow. */
+.card--article {
+  display: flex; flex-direction: column; gap: var(--space-3); overflow: hidden;
+  background: transparent; border: 0; border-top: 1px solid var(--color-ink); padding: var(--space-4) 0 0;
+}
+.card__media { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--color-surface-sunken); }
+.card__media--warm { background: var(--gradient-warm); }
+.card__media--cool { background: var(--gradient-cool); }
+.card__body { display: grid; gap: var(--space-2); }
 .card__meta { color: var(--color-text-muted); font-size: var(--text-footnote); }
-.card__title { font-size: var(--text-title3); font-weight: var(--weight-semibold); line-height: var(--leading-tight); }
-.card__summary { color: var(--color-text-muted); font-size: var(--text-callout); }
+.card__title { font-size: var(--text-title3); font-weight: var(--weight-regular); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.card__summary { color: var(--color-text-muted); font-size: var(--text-callout); line-height: 1.5; }
 /* Whole card is one link (one tab stop); the ::after carries the focus ring. */
 .card__link { color: inherit; text-decoration: none; }
 .card__link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .card__link:focus-visible { outline: none; }
 .card__link:focus-visible::after { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
-@media (hover: hover) { .card--article:hover { border-color: var(--color-border-strong); } }
+@media (hover: hover) { .card:hover .card__link { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; } }
 
 .card--agent {
   display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); width: 100%;
@@ -254,7 +403,7 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .agent-card__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
 .agent-card__personality { color: var(--color-text-muted); font-size: var(--text-callout); }
 .agent-card__knowledge { grid-column: 2; margin: var(--space-2) 0 0; padding: 0; list-style: none; color: var(--color-text-muted); font-size: var(--text-footnote); }
-.card--agent[aria-pressed="true"] { border: 2px solid var(--color-accent); padding: calc(var(--space-4) - 1px); }   /* thicker border + aria-pressed, not color alone */
+.card--agent[aria-pressed="true"] { border: 2px solid var(--color-ink); padding: calc(var(--space-5) - 1px); }   /* thicker border + aria-pressed, not color alone */
 
 /* ================= Forms ================= */
 .field { display: grid; gap: var(--space-2); }
@@ -287,7 +436,11 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .badge--haiku { --badge-dot: var(--color-model-haiku); }
 .badge--haiku::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }   /* triangle */
 
-/* ================= Toasts (glass, thick) ================= */
+/* ================= Toasts and sheets: solid surfaces with an ink edge (no glass) ================= */
+.toast, dialog.sheet {
+  background: var(--material-bg-thick); color: var(--color-text);
+  border: 1px solid var(--color-ink);
+}
 .toast-region {
   position: fixed; z-index: 50; left: 0; right: 0; bottom: calc(var(--tabbar-total) + var(--tabbar-offset) + var(--space-3));
   display: grid; justify-items: center; gap: var(--space-2);
@@ -296,6 +449,7 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .toast {
   pointer-events: auto; display: flex; align-items: flex-start; gap: var(--space-3);
   width: 100%; max-width: 28rem; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
   font-size: var(--text-callout); animation: rise var(--motion-base) var(--ease-out);
 }
 .toast__icon { color: var(--color-accent); margin-top: 1px; }
@@ -304,11 +458,11 @@ a { color: var(--color-accent); text-underline-offset: 0.18em; }
 .toast__text { flex: 1; min-width: 0; padding-block: var(--space-2); overflow-wrap: anywhere; }
 .toast__action { flex: none; }
 
-/* ================= Sheet / dialog (glass, thick; bottom sheet on phones) ================= */
+/* ================= Sheet / dialog (bottom sheet on phones) ================= */
 dialog.sheet {
   padding: 0; margin: auto 0 0; width: 100%; max-width: 100%;
   max-height: 85vh; max-height: 85dvh; overflow: auto; overscroll-behavior: contain;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet), 0 0 0 1px var(--material-ring);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; box-shadow: var(--shadow-sheet);
 }
 dialog.sheet[open] { animation: sheet-in var(--motion-sheet) var(--ease-out); }
 dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--motion-base) var(--ease-out); }
@@ -322,7 +476,7 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
   .sheet__actions { grid-auto-flow: column; grid-auto-columns: 1fr; }
 }
 
-/* ================= Chat (solid bubbles) ================= */
+/* ================= Chat (solid bubbles; plain dense type, no serif) ================= */
 .chat { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
 .bubble { display: grid; gap: var(--space-1); max-width: min(34rem, 88%); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); overflow-wrap: anywhere; }
 .bubble__who { font-size: var(--text-caption); font-weight: var(--weight-semibold); }   /* sender is always named in text */
@@ -370,7 +524,7 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
 /* ================= Banners ================= */
 .install-banner {
   display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
-  padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-card);
+  padding: var(--space-4); background: var(--color-surface); border: 1px solid var(--color-ink); border-radius: var(--radius-md);
 }
 .install-banner__text { flex: 1 1 14rem; }
 .install-banner__actions { display: flex; gap: var(--space-2); }
@@ -383,16 +537,16 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
 .empty-state { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-12) var(--space-4); text-align: center; }
 .empty-state .icon { width: 3rem; height: 3rem; color: var(--color-text-muted); }
 
-/* ================= Filter chips (single choice; solid, content layer) =================
+/* ================= Filter chips (older single-choice control; .tag with a radio is the editorial one) =================
    Markup: <label class="chip"><input type="radio" name="type" class="visually-hidden"><span>Label</span></label>
-   Selected = tint + accent border + semibold + a check mark, so it never relies on colour. */
+   Selected = black fill + white text + semibold + a check mark, so it never relies on colour. */
 .chip { position: relative; display: inline-flex; }
 .chip span {
   display: inline-flex; align-items: center; min-height: var(--target-min); padding-inline: var(--space-4);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
-  background: var(--color-surface); color: var(--color-text); cursor: pointer;
+  background: transparent; color: var(--color-text); cursor: pointer;
 }
-.chip input:checked + span { background: var(--color-accent-tint); color: var(--color-accent); border-color: var(--color-accent); font-weight: var(--weight-semibold); }
+.chip input:checked + span { background: var(--color-ink); color: var(--color-on-ink); border-color: var(--color-ink); font-weight: var(--weight-semibold); }
 .chip input:checked + span::before { content: "\2713"; content: "\2713" / ""; margin-inline-end: var(--space-2); }   /* decorative: state is the radio's own */
 .chip input:focus-visible + span { outline: var(--focus-width) solid var(--color-focus); outline-offset: var(--focus-offset); }
 @media (hover: hover) { .chip input:not(:checked) + span:hover { background: var(--color-hover); } }
@@ -402,7 +556,7 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
   .chip input:focus-visible + span { outline: 3px solid Highlight; outline-offset: 2px; }
 }
 
-/* ================= Reduced motion: fades only, nothing moves, nothing loops ================= */
+/* ================= Reduced motion: fades only, nothing moves, nothing loops. Washes are static always. ================= */
 @media (prefers-reduced-motion: reduce) {
   .toast { animation-name: fade; }
   dialog.sheet[open] { animation-name: fade; }
@@ -414,27 +568,50 @@ dialog.sheet::backdrop { background: var(--color-scrim); animation: fade var(--m
 @keyframes sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 
+/* ================= Increased contrast: washes are already flat (tokens.css); give the shapes a visible edge ================= */
+@media (prefers-contrast: more) {
+  .hero, .section-band { border-block: 2px solid var(--color-ink); }
+  .tag { border: 2px solid var(--color-ink); }
+  .card--article { border-top-width: 3px; }
+  .site-header__nav a[aria-current="page"] { text-decoration-thickness: 3px; }
+}
+
 /* ================= Forced colors (Windows High Contrast): system colors, visible borders ================= */
 @media (forced-colors: active) {
-  .glass, .tabbar, .toast, .sheet, .card, .panel, .diff, .bubble, .badge, .install-banner, .chat-compose { border: 1px solid CanvasText; box-shadow: none; background: Canvas; color: CanvasText; }
+  .tabbar, .toast, dialog.sheet, .card, .panel, .diff, .bubble, .badge, .install-banner, .chat-compose { border: 1px solid CanvasText; box-shadow: none; background: Canvas; color: CanvasText; }
+  /* Gradients and backgrounds are dropped: bands and the hero get an edge so the shape is still there. */
+  .hero, .section-band { border-block: 1px solid CanvasText; }
+  .card--article { border: 0; border-top: 1px solid CanvasText; }
+  .panel--outcome { border: 0; border-inline-start: 4px solid CanvasText; }
+  .card__media--warm, .card__media--cool { border: 1px solid CanvasText; }
+  /* Tags: border and text, never a fill that would vanish. The selected tag keeps its check mark and bold weight. */
+  .tag { background: Canvas; color: CanvasText; border: 1px solid CanvasText; forced-color-adjust: none; }
+  .tag:has(input:checked) { border: 3px solid Highlight; }
+  .tag:has(input:focus-visible) { outline-color: Highlight; }
   /* Buttons: background images are dropped in forced colors, and the old Highlight fill left the label on a
-     clashing system color (B1). Every variant is ButtonFace + ButtonText with a visible border; roles differ by
+     clashing system color. Every variant is ButtonFace + ButtonText with a visible border; roles differ by
      border weight and style, never by fill. Primary = 3 px border, secondary = 2 px, destructive = 2 px dashed
      (the label always says what it does). */
   .btn, .btn--primary, .btn--secondary, .btn--destructive {
     background: ButtonFace; background-image: none; color: ButtonText;
     border: 2px solid ButtonText; forced-color-adjust: auto;
   }
+  a.btn--primary, a.btn--secondary, a.btn--destructive { color: ButtonText; }
   .btn--primary { border-width: 3px; }
   .btn--destructive { border-style: dashed; }
   .btn:disabled, .btn[aria-disabled="true"] { background: ButtonFace; color: GrayText; border-color: GrayText; }
   .skip-link { border: 2px solid CanvasText; }
+  /* Footer: forced colors repaints it Canvas; keep an edge and system link colour. */
+  .site-footer, .footer--ink { background: Canvas; color: CanvasText; border-top: 2px solid CanvasText; }
+  .site-footer a, .footer--ink a { color: LinkText; }
+  .site-footer .btn--secondary, .footer--ink .btn--secondary { color: ButtonText; border-color: ButtonText; }
   /* Decorative shapes drawn with background-color would be forced to Canvas and vanish: use a system color. */
   .typing span, .sheet__grabber, .divider::before, .divider::after { background: CanvasText; }
   .badge::before { background: CanvasText; }
   .agent-card__avatar { border: 1px solid CanvasText; }
   .card--agent[aria-pressed="true"] { border-color: Highlight; }
   .offline-banner { border: 1px solid CanvasText; }
+  .tabbar__link, .site-header__nav a { color: LinkText; }
   .tabbar__link[aria-current="page"], .site-header__nav a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .diff__row--add .diff__sign, .diff__row--del .diff__sign { color: CanvasText; }
   :focus-visible { outline-color: Highlight; }
