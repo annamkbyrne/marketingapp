@@ -216,14 +216,16 @@ test.describe("footer on a phone", () => {
           const a = el.getBoundingClientRect();
           const bar = (document.querySelector(".tabbar") as HTMLElement).getBoundingClientRect();
           // An inline link can wrap onto two lines; its bounding box centre may sit in a gap, so test each line box.
-          const hitIsLink = [...el.getClientRects()].every((q) => {
+          let coveredBy = "";
+          for (const q of el.getClientRects()) {
             const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
-            return !!hit && (hit === el || el.contains(hit));
-          });
-          return { bottom: a.bottom, barTop: bar.top, top: a.top, hitIsLink, active: document.activeElement === el, text: el.textContent?.trim() };
+            if (!hit || !(hit === el || el.contains(hit))) { coveredBy = hit ? `${hit.tagName.toLowerCase()}${hit.className ? "." + hit.className : ""} inside ${hit.closest("[data-ios-hint], .site-header, .tabbar, .toast-region, header")?.className || "?"}` : "nothing"; break; }
+          }
+          const hitIsLink = coveredBy === "";
+          return { bottom: a.bottom, barTop: bar.top, top: a.top, hitIsLink, coveredBy, active: document.activeElement === el, text: el.textContent?.trim() };
         }, i);
         expect(r.active, `link ${i} (${r.text}) focused`).toBe(true);
-        expect(r.hitIsLink, `link ${i} (${r.text}) is the topmost element at the centre of each of its line boxes`).toBe(true);
+        expect(r.hitIsLink, `link ${i} (${r.text}) covered by ${r.coveredBy}; must be the topmost element at the centre of each of its line boxes`).toBe(true);
         expect(r.bottom, `link ${i} (${r.text}) bottom ${r.bottom} vs tab bar top ${r.barTop}`).toBeLessThanOrEqual(r.barTop);
         expect(r.top).toBeGreaterThanOrEqual(0);
       }

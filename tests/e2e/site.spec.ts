@@ -57,7 +57,8 @@ test.describe("navigation", () => {
 
   test("the tab bar and header links go where their labels say", async ({ page }) => {
     await page.goto("/");
-    const tabs = page.getByRole("navigation", { name: "Main" });
+    // The tab bar is phone-only (hidden from 768 px); wider screens list the same links in the Secondary header nav.
+    const tabs = page.getByRole("navigation", { name: (await page.locator(".tabbar").isVisible()) ? "Main" : "Secondary" });
     await tabs.getByRole("link", { name: "Library" }).click();
     await expect(page).toHaveURL(/\/library\/$/);
     await expect(page.getByRole("heading", { level: 1, name: "Find your next step" })).toBeVisible();
