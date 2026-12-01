@@ -43,6 +43,7 @@ const headerLinks = [
   { href: "/how-it-works/", label: "How it works", wide: false }, { href: "/resources/", label: "Resources", wide: true },
   { href: "/guide/", label: "Guide", wide: false }, { href: "/agents/", label: "Agents", wide: true },
 ];
+const bookLabel = "Book a call"; // nav.book (copy.md); desktop header only, the phone reaches /book/ from the footer and the page links
 const footerRead = [
   { href: "/library/", label: "Library" }, { href: "/library/?type=article", label: "Articles" },
   { href: "/library/?type=blog", label: "Blog" }, { href: "/library/?type=training", label: "Trainings" },
@@ -50,7 +51,7 @@ const footerRead = [
 ];
 const footerApp = [
   { href: "/", label: "Home" }, { href: "/how-it-works/", label: "How it works" }, { href: "/resources/", label: "Resources" },
-  { href: "/guide/", label: "Guide" }, { href: "/agents/", label: "Agents" },
+  { href: "/guide/", label: "Guide" }, { href: "/agents/", label: "Agents" }, { href: "/book/", label: bookLabel },
 ];
 ---
 <!doctype html>
@@ -78,6 +79,7 @@ const footerApp = [
         <nav class="site-header__nav" aria-label="Site">
           <ul>
             {headerLinks.map((l) => <li class={l.wide ? "show-wide" : undefined}><a href={l.href} aria-current={cur(l.href)}>{l.label}</a></li>)}
+            <li class="show-wide"><a class="btn btn--secondary" href="/book/" aria-current={cur("/book/")}>{bookLabel}</a></li>
           </ul>
         </nav>
       </div>

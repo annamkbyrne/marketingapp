@@ -3,6 +3,7 @@
 // "Continue" for a returning client. The Get the app band follows html[data-install-state] from public/scripts/pwa.js.
 import Base from "../layouts/Base.astro";
 import ItemCard from "../components/ItemCard.astro";
+import { bookingOpen } from "../lib/site";
 import { getAllItems, itemUrl, kicker, TYPE_PLURAL, type Item } from "../lib/content";
 
 const items = await getAllItems(); // newest first
@@ -106,6 +107,17 @@ const types = [
         <h2 class="section-title" id="downloads">Free downloads</h2>
         <div class="card-grid">{downloads.map((i) => <ItemCard item={i} showFile />)}</div>
         <p class="see-all"><a class="see-all__link" href="/library/?type=resource">See all downloads</a></p>
+      </section>
+    </div>
+  )}
+
+  {bookingOpen && (
+    <div class="container container--wide home-block">
+      <section class="panel" aria-labelledby="home-book">
+        <p class="kicker">Free intro call</p>
+        <h2 class="section-title" id="home-book">Not sure what to do next?</h2>
+        <p>Book a free 20-minute call. I'll look at your offer or your price with you and help you find one clear next step.</p>
+        <p><a class="btn btn--primary" href="/book/">Book a free 20-minute call</a></p>
       </section>
     </div>
   )}

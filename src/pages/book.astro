@@ -1,0 +1,114 @@
+---
+// Book a free 20-minute call (Wren: sitemap-and-navigation.md "Booking page (/book/)"; strings: copy.md book.*).
+// Open state: the scheduler button in the hero and the closing band. Soon state (BOOKING_URL empty or not https):
+// a "Booking opens soon" tag, no external link anywhere. The page is static; book.js only handles going offline.
+import Base from "../layouts/Base.astro";
+import BookButton from "../components/BookButton.astro";
+import { bookingOpen } from "../lib/site";
+import { getAllItems } from "../lib/content";
+
+const items = await getAllItems();
+const hasPricingArticle = items.some((i) => i.id === "price-your-first-offer");
+---
+<Base title="Book a free 20-minute call" description="Book a free 20-minute intro call. Get an expert's view of your offer or price, and one clear next step.">
+  <section class="hero hero--cool" aria-labelledby="book-h1">
+    <div class="hero__inner">
+      <p class="hero__kicker">Book a call</p>
+      <h1 class="hero__title" id="book-h1" tabindex="-1">Twenty minutes, and one <em>clear</em> next step</h1>
+      <p class="hero__lede">A free call to look at where you are with your offer, and to work out what to do next. You don't need it all figured out.</p>
+      <div class="hero__actions">
+        {bookingOpen ? <BookButton /> : <span class="tag">Booking opens soon</span>}
+      </div>
+      {bookingOpen && (
+        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.<!-- TODO(owner): name the scheduler and the time zone its times are shown in, e.g. "...booking site (Cal.com), which shows times in your own time zone." Do not name either until true. --></p>
+      )}
+      <!-- TODO(owner): a fallback contact (for example an email address) for when the scheduler fails -->
+    </div>
+  </section>
+
+  <p class="sr-only" role="status" id="book-status"></p>
+
+  <div class="container book-body">
+    <section aria-labelledby="book-who">
+      <p class="kicker">The call</p>
+      <h2 class="section-title" id="book-who">Who it's for</h2>
+      <p>This call is for solo business owners who want an expert's view of where they are: shaping a first offer, pricing it, or wondering why it isn't selling. In 20 minutes we look at your situation. You leave with one clear next step, and an honest answer about whether working together makes sense.</p>
+    </section>
+
+    <section aria-labelledby="book-cover">
+      <p class="kicker">What happens</p>
+      <h2 class="section-title" id="book-cover">What we'll cover in 20 minutes</h2>
+      <ul class="prose">
+        <li><strong>Where you are now.</strong> Tell me what you sell, who it's for and what's happening. I'll ask questions until I can see it clearly. If you've filled in a worksheet or drafted an offer, we'll start from that.</li>
+        <li><strong>What's getting in the way.</strong> It might be the shape of the offer, the price, or how you describe it. We'll find the one thing worth fixing first.</li>
+        <li><strong>What to do next.</strong> We'll pick a single step you can take this week. I'll also tell you honestly whether working together would help.</li>
+      </ul>
+    </section>
+
+    <section class="panel panel--outcome" aria-labelledby="book-leave">
+      <h2 class="kicker" id="book-leave">You'll leave with</h2>
+      <p class="panel__lede">One clear next step, and an honest answer about whether working together makes sense.</p>
+    </section>
+
+    <section aria-labelledby="book-prep">
+      <p class="kicker">Preparation</p>
+      <h2 class="section-title" id="book-prep">Before the call</h2>
+      <p>None of this is required. If you have a little time, it helps us get further in 20 minutes.</p>
+      <ul class="prose book-prep">
+        <li><strong>Bring your price, or a guess.</strong> If you've filled in the <a href="/library/pricing-worksheet/">Pricing worksheet</a>, bring it and we'll check your price and your reason together. If you haven't, bring the number you have in mind.</li>
+        <li><strong>Bring your offer, however rough.</strong> A one-page offer from the <a href="/library/first-offer-worksheet/">First offer worksheet</a> is perfect. A few lines in your notes app is fine too, and we'll look at it together and pick your next step.</li>
+        <li><strong>Think of one question.</strong> What would you most like answered by the end? Write it down so you don't forget it on the call.</li>
+      </ul>
+      <!-- TODO(owner): how we'll talk (video link, phone, other), and the time zone, in one sentence, e.g. "We'll talk on a video call; the link arrives in your confirmation." Add only what is true. -->
+    </section>
+
+    <section aria-labelledby="book-faq">
+      <h2 class="section-title" id="book-faq">Questions you might have</h2>
+      <div class="stack">
+        <h3>Is it really free?</h3>
+        <p>Yes. The call costs nothing, and booking it doesn't ask for payment details.<!-- TODO(owner): confirm the scheduler is set up so it never asks for a card or payment. --></p>
+        <h3>Is this a sales call?</h3>
+        <p>It's an assessment first. I'll look at your situation and tell you what I see. If working together would help, I'll say so and explain what it could look like. If it wouldn't, or I'm not the right person, I'll say that instead. You don't have to decide anything on the call.<!-- TODO(owner): confirm this describes how you run the call. --></p>
+        <h3>What if I'm not sure what I need?</h3>
+        <p>That's what the call is for. Bring whatever you have: a rough idea, a price you're unsure of, an offer that isn't selling. We'll work out the rest together.</p>
+        <h3>How do I reschedule?</h3>
+        <p>After you book, the booking site sends you a confirmation. It has a link to change the time or cancel. Please do that as early as you can so someone else can use the slot.<!-- TODO(owner): confirm your scheduler's confirmation email includes a change or cancel link, and say how far ahead you'd like notice. --></p>
+        <h3>What happens after the call?</h3>
+        <p>You'll have your one next step, and it's yours to take or leave. If we both think working together makes sense, we can talk about that then.<!-- TODO(owner): what you send after the call (for example a short written recap) and how a follow-up works. --></p>
+      </div>
+    </section>
+  </div>
+
+  {bookingOpen ? (
+    <section class="section-band section-band--warm" aria-labelledby="book-band">
+      <div class="section-band__inner">
+        <h2 class="section-title" id="book-band">Ready to talk it through?</h2>
+        <p>It's free, it takes 20 minutes, and you can come as you are.</p>
+        <p class="section-band__actions"><BookButton /></p>
+        <p class="book-note" data-book-note>You'll go to a separate booking site, where you pick a time that suits you.</p>
+      </div>
+    </section>
+  ) : (
+    <section class="section-band section-band--warm" aria-labelledby="book-band">
+      <div class="section-band__inner">
+        <h2 class="section-title" id="book-band">Booking opens soon</h2>
+        <p>I'm still setting up my calendar. While you wait, you can browse the library, or start with the article on pricing your first offer.</p>
+        <p class="section-band__actions">
+          <a class="btn btn--primary" href="/library/">Browse the library</a>
+          {hasPricingArticle && <a class="btn btn--secondary" href="/library/price-your-first-offer/">Read: Price your first offer</a>}
+        </p>
+      </div>
+    </section>
+  )}
+  {bookingOpen && <script>import "../scripts/book.js";</script>}
+</Base>
+
+<style>
+  .book-body { display: grid; gap: var(--space-10); padding-block: var(--space-10); }
+  .book-body section > .section-title { margin-bottom: var(--space-4); }
+  .book-body section > p, .book-body .prose { max-width: 65ch; }
+  .book-body .panel--outcome { max-width: 65ch; }
+  .book-body h3 { margin-top: var(--space-4); }
+  .book-prep li { padding-block: var(--space-1); }
+  .book-note { max-width: 38rem; margin-block: var(--space-2) 0; }
+</style>
