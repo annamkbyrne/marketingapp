@@ -73,7 +73,7 @@ If you get stuck, try these:
 
 Come back after 2 days, 7 days and 30 days. Read your sentence. Does it still sound like you? Change one word if it does not.
 
-Coming back to it matters. Research on spaced learning, such as the 2024 meta-analysis by Martinengo and colleagues in JMIR, found that spreading practice over time beat doing it all at once. That research is from health education, so treat it as a good sign, not a promise for your business.
+Coming back to it matters. Research on spaced learning, such as the [2024 meta-analysis by Martinengo and colleagues in JMIR](https://consensus.app/papers/details/w:1ac5c0bf-aae8-4ab4-a9af-017816820776/?utm_source=claude_desktop), found that spreading practice over time beat doing it all at once. That research is from health education, so treat it as a good sign, not a promise for your business.
 
 ## If I leave you with one thing…
 

@@ -1,8 +1,9 @@
 ---
 type: training
-title: Draft your first offer
+title: "Draft Your First Offer: A One-Page Offer You Can Show This Week"
+title_em: One-Page Offer
 slug: draft-your-first-offer
-summary: Lesson 2 of 2. Turn your result sentence into a one-page offer with a price and a reason.
+summary: Lesson 2 of 2. Turn your result sentence into a one-page offer with three things included, a price and a reason.
 outcome: "You have a one-page offer: result, what is included, price and the reason for it."
 topics: [offers, pricing]
 level: start
@@ -25,31 +26,49 @@ takeaways:
   - Three included things is enough. More makes it harder to explain.
   - Showing it to one person early tells you what to fix.
 ---
-Takes about 10 minutes. You will end with a one-page offer you can show to a client.
+Many first offers never get shown to anyone. They live in a notes app, half finished, while the owner waits to feel ready.
 
-You need your result sentence from lesson 1. If you do not have it yet, do that lesson first.
+This lesson takes about 10 minutes. You end with a one-page offer you can show to a client. You need your result sentence from lesson 1. If you do not have it yet, do that lesson first.
 
-## The idea
+## An offer is a promise on one page
 
-An offer is a promise on one page. It says what result you will help someone reach, what they get, what it costs and why.
+I keep offers short on purpose. An offer says what result you will help someone reach, what they get, what it costs and why.
+
+If it needs a second page, you are probably explaining your process. Move that to the sales call.
 
 ## Do this now
 
-1. Copy your result sentence from lesson 1 to the top of the first offer worksheet.
-2. List what is included. Keep it to three things.
-3. Set a price and write the reason in one sentence.
-4. Show it to one person and note what they ask.
+Open the first offer worksheet, or a blank page.
 
-Write the reason before the number. If you want more help with the price, the article on pricing your first offer walks through it.
+1. **Copy your result sentence from lesson 1 to the top.** This is the promise. Everything below supports it.
+2. **List what is included. Keep it to three things.** Think calls, a resource, support between sessions. If a fourth item feels important, ask whether it earns its place.
+3. **Set a price and write the reason in one sentence.** Write the reason first, as "I charge this because…", then the number.
+4. **Show it to one person and note what they ask.** Do not defend it. Write the question down.
 
-## Worked example
+## What a strong draft looks like
 
-A strong draft names the result, lists three things included, and gives the reason for the price. Check yours against those three.
+Check yours against three things:
+
+- **The top line names a result**, not a number of sessions.
+- **Each included item helps reach that result.** If one does not, cut it.
+- **The reason explains the price.** It should make sense to someone who has never met you.
+
+For more help with the number itself, the article on pricing your first offer walks through it.
 
 <!-- TODO(owner): add one real offer you have written, with the result, the three things included and your reason. Use only your own facts. -->
+
+## Common snags
+
+- **Everything feels important.** Pick the three things clients value most. The rest can be a bonus or a later offer.
+- **The price feels too high.** Reread your reason. If it still holds, the number may be right. If not, change the reason or the number.
+- **The price feels too low.** Check what the result is worth to your client. Then raise it to match.
 
 ## Review it
 
 Come back after 2 days, 7 days and 30 days. Reread the offer. Add anything the person you showed it to asked about.
+
+## If I leave you with one thing…
+
+A rough offer in front of one real person teaches you more than a perfect one in your head.
 
 **Your next step:** fill in the pricing worksheet to check your price and your reason.
