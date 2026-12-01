@@ -90,7 +90,7 @@ The Playwright projects are Chromium only (`iphone-13` is Chromium with an iPhon
 | 5 | Console: sign in, chat, review a proposal, and read the diff. | not run |
 | 6 | Console: Google sign-in returns to `/agents/`. | not run |
 | 7 | "Save for offline" on a resource, then open it in airplane mode. | not run |
-| 8 | A new deploy shows "New version ready", and the app updates only after tapping Refresh. | not run |
+| 8 | After a new deploy, the next page load online shows the new version; the new service worker takes over by itself and a "New version ready" toast offers a reload. | not run |
 | 9 | TalkBack: one pass over Home, a library item, and the console. | not run |
 | 10 | Font size at maximum and Remove animations on: nothing is cut off. | not run |
 

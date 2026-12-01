@@ -100,15 +100,18 @@ Our caching plan:
 | Request | Strategy | Why |
 |---|---|---|
 | App shell (HTML layout, CSS, JS, icons, `/offline/`) | Precache on `install`, versioned cache name | App opens instantly and offline |
-| Content pages and `/content/index.json` | Stale-while-revalidate | Fast, and refreshed in the background |
+| Pages (every navigation) | **Network-first**: wait up to 3 s for the network, store the answer in `pages-v4`, show it. On failure or timeout show the cached copy, else `/offline/` | A deploy shows on the next visit. The cache is only the offline and bad-signal fallback |
+| `/content/index.json`, `/manifest.webmanifest` | Stale-while-revalidate | Fast, and refreshed in the background |
 | `/library/` with a query string (`?type=article`) | Served from the cached `/library/` page, query ignored | The filter links work offline (the filters run in the page) |
-| Self-hosted web fonts (`.woff2`, `.woff`, `.ttf`, `.otf`) under `/_astro/` and `/fonts/` | Cache-first on first use, capped at 24 files, own `fonts-v3` cache | The editorial type loads once and then works offline. Kept apart so fonts never push out JS or CSS |
+| Self-hosted web fonts (`.woff2`, `.woff`, `.ttf`, `.otf`) under `/_astro/` and `/fonts/` | Cache-first on first use, capped at 24 files, own `fonts-v4` cache | The editorial type loads once and then works offline. Kept apart so fonts never push out JS or CSS |
 | Images | Cache-first with a size cap | Saves data on phones |
 | Downloadable files | Network only, **unless** the client taps "Save for offline", then put in a `downloads` cache | Don't fill the phone with files nobody asked for |
 | `/api/*` (functions), `/agents/*`, any request with an `Authorization` header, cross-origin requests (Supabase) | **Network only, never cache** | Agent chat, proposals and auth must never be served stale or stored on the device |
 | Navigation when offline and not cached | Fallback to `/offline/` | Friendly message instead of the browser error |
 
-Update flow: when a new worker is waiting, show "A new version is ready. Refresh" and call `skipWaiting()` only when the user taps it. This avoids switching code under a page mid-read. Every approved agent change redeploys the site, so this flow will be used often.
+Update flow (changed in v4): the new worker calls `skipWaiting()` in `install` and `clients.claim()` in `activate`, so it takes over at once and deletes the old caches. This is safe because pages are network-first (cached HTML never hides a deploy) and hashed `/_astro/*` files are immutable and cache-first, so an open page and its assets cannot mismatch. An open page may still be the old one, so `pwa.js` shows "New version ready. Refresh" when the controller changes. Refresh only reloads; nothing reloads by itself, so nobody is cut off mid-read. Every approved agent change redeploys the site, so this runs often. The earlier plan (stale-while-revalidate pages, skip waiting on tap) left returning visitors on the old design after a deploy.
+
+Visitor still on an old worker (v2/v3) when v4 ships: on the first visit the old worker serves the old cached page. In the background the browser finds the new `/sw.js` (served `no-cache`), v4 installs, skips waiting and activates. The old `pwa.js` on that page reloads on the controller change, so the page switches to the new design within a few seconds. If they leave first, the second visit is served by v4 from the network and is new. From then on every visit is new.
 
 Hand-writing `sw.js` is fine at this size. Workbox (open source) is an option if the caching rules grow.
 

@@ -32,12 +32,12 @@ test.describe("installability", () => {
     for (const icon of m.icons) expect((await request.get(icon.src)).status(), icon.src).toBe(200);
   });
 
-  test("the service worker is version v3 and its shell cache holds the offline page", async ({ page }) => {
+  test("the service worker is version v4 and its shell cache holds the offline page", async ({ page }) => {
     await page.goto("/");
     await waitForControlledPage(page);
     const keys = await page.evaluate(() => caches.keys());
-    expect(keys).toContain("shell-v3");
-    const shell = await page.evaluate(async () => (await (await caches.open("shell-v3")).keys()).map((r) => new URL(r.url).pathname));
+    expect(keys).toContain("shell-v4");
+    const shell = await page.evaluate(async () => (await (await caches.open("shell-v4")).keys()).map((r) => new URL(r.url).pathname));
     expect(shell).toEqual(expect.arrayContaining(["/", "/library/", "/offline/"]));
   });
 });
@@ -87,6 +87,35 @@ test.describe("offline", () => {
     await page.goto("/how-it-works/");
     await expect(page.getByRole("heading", { level: 1, name: "You're offline" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Go to the home page" })).toBeVisible();
+  });
+});
+
+test.describe("updates after a deploy", () => {
+  test("pages are network-first: a changed server page wins over the cached copy, and the cache is refreshed", async ({ page }) => {
+    await page.goto("/");
+    await waitForControlledPage(page);
+    await page.goto("/how-it-works/");
+    const realTitle = await page.getByRole("heading", { level: 1 }).first().innerText();
+    await expect.poll(() => page.evaluate(async () => !!(await (await caches.open("pages-v4")).match("/how-it-works/")))).toBe(true);
+
+    // Simulate "the cache holds the pre-deploy page": overwrite the cached copy with an old one.
+    await page.evaluate(async () => {
+      const c = await caches.open("pages-v4");
+      await c.put(location.origin + "/how-it-works/", new Response("<!doctype html><title>Old</title><h1>Old design</h1>", { headers: { "content-type": "text/html" } }));
+    });
+
+    await page.goto("/how-it-works/"); // online: the network response must be shown, not the cached one
+    await expect(page.getByRole("heading", { level: 1 }).first()).toHaveText(realTitle);
+    await expect(page.getByText("Old design")).toHaveCount(0);
+    // and the fresh response replaced the old copy in the cache
+    await expect.poll(() => page.evaluate(async () => (await (await (await caches.open("pages-v4")).match("/how-it-works/"))!.text()).includes("Old design"))).toBe(false);
+  });
+
+  test("old caches from earlier versions are deleted on activate", async ({ page }) => {
+    await page.goto("/");
+    await waitForControlledPage(page);
+    const names = await page.evaluate(() => caches.keys());
+    expect(names.filter((n) => /-v[0-3]$/.test(n))).toEqual([]);
   });
 });
 

@@ -15,7 +15,7 @@ These docs are the shared context for the expert agents that will build the app.
 | 7 | [Agent brains](agent-brains.md) | Each agent's model, first name, personality and knowledge folder |
 | 8 | [API interface spec](design/api.md) | Every `/api/*` endpoint: method, path, auth, request, response, errors; the proposal record in Blobs |
 | 9 | [Visual spec](design/visual-spec.md) | The editorial magazine style (since 2026-12-01, replacing Liquid Glass): tokens, type, gradient bands, cards, footer, tab bar, contrast |
-| 10 | [PWA spec](design/pwa-spec.md) | Manifest, service worker caches (v3), install UI data attributes, offline tests |
+| 10 | [PWA spec](design/pwa-spec.md) | Manifest, service worker caches (v4), install UI data attributes, offline tests |
 
 ### Decision records (`adr/`)
 

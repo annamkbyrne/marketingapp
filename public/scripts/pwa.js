@@ -32,6 +32,7 @@
  *   <div id="update-toast" role="status" hidden>
  *     New version ready. <button type="button" id="update-reload">Refresh</button>
  *   </div>
+ *   (sw.js takes over by itself; the toast appears on controllerchange and Refresh just reloads. No forced reload.)
  * Offline save buttons: any <button data-save-offline="/files/name.pdf"> works. Optional status text goes in
  * an element with [data-save-offline-status] inside the same parent.
  */
@@ -128,33 +129,19 @@
 
   var toast = $("update-toast");
   var reloadBtn = $("update-reload");
-  var refreshing = false;
-
-  function offerUpdate(worker) {
-    if (!toast || !worker) return;
-    show(toast);
-    if (reloadBtn) {
-      reloadBtn.onclick = function () { worker.postMessage({ type: "skipWaiting" }); };
-    }
-  }
-
-  navigator.serviceWorker.addEventListener("controllerchange", function () {
-    if (refreshing || !hadController) return; // first install claiming the page is not an update
-    refreshing = true;
-    window.location.reload();
-  });
   var hadController = !!navigator.serviceWorker.controller;
+
+  // sw.js calls skipWaiting() on install, so a new version takes over by itself. Pages come from the network,
+  // so the next navigation is already new. This page may still be the old one: offer a reload, never force one
+  // (a forced reload could cut off someone mid-read or mid-form).
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!hadController) return; // first install claiming the page is not an update
+    if (toast) toast.hidden = false;
+  });
+  if (reloadBtn) reloadBtn.addEventListener("click", function () { window.location.reload(); });
 
   window.addEventListener("load", function () {
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function (reg) {
-      if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
-      reg.addEventListener("updatefound", function () {
-        var w = reg.installing;
-        if (!w) return;
-        w.addEventListener("statechange", function () {
-          if (w.state === "installed" && navigator.serviceWorker.controller) offerUpdate(w);
-        });
-      });
       // Check for a new deploy when the app returns to the foreground.
       document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update().catch(function () {}); });
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});

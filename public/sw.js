@@ -1,6 +1,6 @@
 // The Solo Journal service worker. Strategy table: docs/design/pwa-spec.md.
-// Bump VERSION only when the precache list changes; hashed /_astro/* files are cached at runtime.
-const VERSION = "v3";
+// Bump VERSION when the precache list or a caching rule changes; hashed /_astro/* files are cached at runtime.
+const VERSION = "v4";
 const SHELL = `shell-${VERSION}`;
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
@@ -15,10 +15,13 @@ const SHELL_FILES = [
 const MAX_ASSETS = 80;
 const MAX_PAGES = 60;
 const MAX_PAGEFIND = 150;
+const NAV_TIMEOUT_MS = 3000; // navigations: wait this long for the network, then fall back to the cached page
 const MAX_FONTS = 24; // Fraunces + Inter, a few weights/subsets; separate cache so fonts never evict JS/CSS from ASSETS
 
 self.addEventListener("install", (event) => {
-  // Not skipWaiting here: the page asks for it when the user taps "Reload".
+  // Take over at once. Safe because pages are network-first (a deploy is never hidden behind cached HTML)
+  // and hashed /_astro/* assets are immutable, so an open page and its assets can't mismatch.
+  self.skipWaiting();
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)));
 });
 
@@ -113,21 +116,32 @@ self.addEventListener("fetch", (event) => {
   // anything else: default browser behaviour
 });
 
+// Navigations are network-first: a deploy shows up on the next visit. The cache is only the offline/slow-network fallback.
 async function navigation(event, req, url) {
   const cache = await caches.open(PAGES);
   // Ignore the query string so "/?source=pwa" matches "/".
   const key = url.origin + url.pathname;
   // "/library/?type=articles" must match the cached "/library/" page (filters run in the page), so the filter links work offline.
   const opts = url.pathname === "/library/" ? { ignoreSearch: true } : undefined;
-  const cached = (await cache.match(key, opts)) || (await caches.match(key, opts));
+  const lookup = async () => (await cache.match(key, opts)) || (await caches.match(key, opts));
+
   const network = fetch(req).then((res) => {
     if (res.ok && res.type === "basic" && !res.redirected) {
       event.waitUntil(cache.put(key, res.clone()).then(() => trim(cache, MAX_PAGES)));
     }
     return res;
   }).catch(() => null);
-  if (cached) { event.waitUntil(network); return cached; }
-  return (await network) || (await caches.match("/offline/")) || Response.error();
+
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve("timeout"), NAV_TIMEOUT_MS); });
+  const first = await Promise.race([network, timeout]);
+  clearTimeout(timer);
+
+  if (first && first !== "timeout") return first; // network answered in time: it wins
+  const cached = await lookup();
+  if (cached) { event.waitUntil(network); return cached; } // failed or slow: cached page; a slow fetch still refreshes the cache
+  if (first === "timeout") { const late = await network; if (late) return late; } // nothing cached: keep waiting rather than show "offline"
+  return (await caches.match("/offline/")) || Response.error();
 }
 
 async function staleWhileRevalidate(event, req, name, max) {
