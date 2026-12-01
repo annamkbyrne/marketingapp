@@ -380,10 +380,127 @@ The console uses this instead of `offline.banner` ("Saved items still open"): no
 
 ## Hero copy (Home page)
 
-h1: `The Solo Journal`
-Tagline (p, large): `Resources and tools to help you create a profitable business`
-Sub-line: `Articles, trainings and downloads you can use on your phone, even without signal.`
-Primary button: `Browse the library`. Secondary link: `How it works`.
+Replaced by "Editorial redesign" below. The old h1 "The Solo Journal" is now the hero kicker; the tagline and sub-line are unchanged.
+
+## Editorial redesign (wave 4)
+
+Voice: the owner's (warm, direct, short sentences, "you" and "I"). No hype words, no invented numbers, no claims about results. Italic words are marked with `*asterisks*` here; in the page they are an `<em>`, and the sentence must read well without italics. Kickers are written in sentence case; CSS makes them ALL CAPS.
+
+Decision for the owner: the fourth type is called **Download** (plural "Downloads") on every client-facing surface, instead of "Resource". Reason: the Resources tab is the page of project links, and one word for two things would send people to the wrong page. The content type in the files stays `resource`; only the label changes. To go back, set `library.type.resource` and `type.plural.resource` to "Resource" and "Resources".
+
+### Home
+
+| Key | String |
+|---|---|
+| home.hero.kicker | The Solo Journal |
+| home.hero.title | Build a business that *pays* you well |
+| home.tagline | Resources and tools to help you create a profitable business (unchanged; shown under the headline) |
+| home.intro | Articles, trainings and downloads you can use on your phone, even without signal. (unchanged) |
+| home.cta | Browse the library (unchanged) |
+| home.cta2 | How it works (unchanged) |
+| home.types.label | Browse by type (accessible name of the nav) |
+| type.plural.article | Articles |
+| type.plural.blog | Blog |
+| type.plural.training | Trainings |
+| type.plural.resource | Downloads |
+| home.start.title | Start here (unchanged) |
+| home.start.lesson | Start lesson 1: {title} (button text on the training card in Start here) |
+| home.start.read | Read: {title} |
+| home.start.download | Get: {title} |
+| home.continue.title | Continue where you left off (unchanged) |
+| home.continue.button | Continue lesson {n}: {title} (unchanged) |
+| home.featured.title | Latest |
+| home.featured.all | See the whole library |
+| home.featured.error | Couldn't load the latest items. Check your connection and try again. (replaces `home.new.error` wording; the old key is retired because "New this week" could be untrue) |
+| home.mission.kicker | Trainings |
+| home.mission.statement | I want you to finish every page knowing your *next step*. Short lessons, plain words, and tools you can use today. |
+| home.trainings.all | See all trainings |
+| home.downloads.title | Free downloads |
+| home.downloads.all | See all downloads |
+| home.downloads.file | {type}, {size} (for example "PDF, 240 KB") |
+| home.app.title | Get the app |
+| home.app.body | Keep The Solo Journal on your phone. It opens fast and your saved items work without signal. |
+| home.ready.title | Ready when you are |
+| home.ready.body | Pick one thing from the library and start there. |
+| home.empty | Nothing here yet. New items will show up as they're published. (unchanged) |
+
+The install strings (`install.*`) are unchanged and are used inside the Get the app band.
+`home.new.title`, `home.new.error` and `home.start.library|resources|how` are retired (the old three-tile "Start here" is replaced by three content cards).
+
+Owner to approve: `home.hero.title` and `home.mission.statement` (the two display lines).
+
+### Kickers on cards
+
+| Key | String |
+|---|---|
+| kicker.article | Article |
+| kicker.blog | Blog |
+| kicker.training | Training |
+| kicker.resource | Download |
+| kicker.lesson | Training, lesson {n} of {total} |
+| library.type.resource | Download (replaces "Resource"; chips, kickers and the file panel heading use it) |
+
+`kicker.*` equals the matching `library.type.*` label. Remy uses one `TYPE_LABEL` map, not two.
+
+### Library index
+
+| Key | String |
+|---|---|
+| library.kicker | Library |
+| library.hero.title | Find your next *step* |
+| library.intro | Articles, blog posts, trainings and downloads. Search, or pick a type. |
+| library.type.legend | Type (legend of the tag group; unchanged wording) |
+
+Other Library keys are unchanged.
+
+### Library item
+
+| Key | String |
+|---|---|
+| item.outcome.label | You'll leave with |
+| item.related | Related (unchanged) |
+| item.kicker.meta | {kicker} · {n} min |
+
+`title_em`: an optional front-matter word or phrase inside the title that is shown in italic. Use at most one per title, only when it helps the title read well (example: title "Price your first offer", `title_em: first`). Never change the words of the title for it.
+
+### Pages: editorial headers and bands
+
+| Key | String |
+|---|---|
+| how.kicker | How it works |
+| how.hero.title | You stay in *charge* of every change |
+| how.band.title | Ready to set it up? (h2 of the closing band; the two links keep `how.cta.guide` and `how.cta.resources`) |
+| resources.kicker | Resources |
+| resources.hero.title | Every link in *one* place |
+| resources.band.title | Need the steps? |
+| resources.band.body | The Guide takes you from nothing to a live app. |
+| resources.band.button | Read the Guide |
+| guide.kicker | Guide |
+| guide.hero.title | Set it up, *step* by step |
+| guide.band.title | All set up? |
+| guide.band.body | Open Agents and say hello. |
+| guide.band.button | Open Agents |
+
+Page intros (`how.intro`, `resources.intro`, `guide.intro`) are unchanged and sit under the h1 as the lede.
+
+### Footer
+
+| Key | String |
+|---|---|
+| footer.name | The Solo Journal |
+| footer.tagline.site | Resources and tools to help you create a profitable business |
+| footer.col.read | Read |
+| footer.col.app | The app |
+| footer.tagline | Made with Claude agents. Open source. (unchanged; small print) |
+| footer.github | The code on GitHub (unchanged) |
+| footer.install | How to install (unchanged) |
+
+Links in "Read": `nav.library`, `type.plural.article`, `type.plural.blog`, `type.plural.training`, `type.plural.resource`. Links in "The app": `nav.home`, `nav.howItWorks`, `nav.resources`, `nav.guide`, `nav.agents`.
+`footer.tagline` keeps its key but is now only the small-print line; the brand tagline is `footer.tagline.site`.
+
+### Not included on purpose
+
+No newsletter or email sign-up copy anywhere: there is no backend for it and no paid email API. "Get the app" and "Browse the library" are the calls to action. If the owner later chooses an email service, that is a new proposal through the orchestrator.
 
 ## Accessible names and misc
 

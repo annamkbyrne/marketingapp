@@ -26,22 +26,45 @@ Author: Wren (ux-designer-apple-hig). Wave 1. For Remy (frontend) and Quinn (con
 
 ### 1.1 First visit to Home
 
+Layout and section order are in `sitemap-and-navigation.md`, "Home (/) in order". Flow here: **who** is a first-time or returning client on a phone; **goal** is to open one thing worth reading, or to carry on.
+
 | Step | User | System | Focus / announcement |
 |---|---|---|---|
-| 1 | Opens the URL | Home loads with hero, install card (if applicable), "New this week" | Focus at top of document; skip link first |
-| 2 | Taps "Browse the library" | Library list | Focus to Library h1 |
+| 1 | Opens the URL | Home loads: hero, Browse by type row, Start here (or Continue), Latest, trainings band, downloads, Get the app band | Focus at top of document; skip link first |
+| 2a | Taps a card in Start here (or Continue) | Item page | Focus to item h1; Back at top-left |
+| 2b | Taps "Browse the library" or a type link such as "Trainings" | Library, with that type already selected for a type link | Focus to Library h1; the count is announced once when a type is preselected |
 | 3 | Taps an item | Item page | Focus to item h1; Back at top-left |
+
+Taps to a library item from Home: 1 (a Start here or Latest card). Taps to a filtered library: 1 (a type link). Target kept from section 6.
+
+Continue versus Start here: the page shows Continue only if this device has a last opened lesson; otherwise Start here. Never both. A saved lesson that no longer exists in the library is ignored and Start here shows.
 
 | State | What shows |
 |---|---|
-| Empty | No items published: `[home.empty]` and the hero still shows. "Continue" card hidden |
-| Loading | Static page, no spinner. "New this week" renders from the build; if it is fetched, show 3 skeleton cards (aria-hidden) and set `aria-busy="true"` on the section |
-| Error | Index fetch fails: section replaced with `[home.new.error]` and a "Try again" button; hero still works |
-| Offline | Banner `[offline.banner]`. Cached sections show; uncached links dimmed with text `[offline.needsInternet]` |
+| Empty | No items published: hero, Browse by type row, mission band (statement and "Browse the library" only) and Get the app band still show; Start here, Latest and Free downloads are left out; one line `[home.empty]` sits where Latest would be. No Continue card |
+| Empty (part) | A section with nothing to show (no trainings, no downloads, nothing left after Start here) is left out whole, with its heading. No empty headings, no "coming soon" |
+| Loading | Static page, no spinner. Sections render from the build. If a section is ever fetched, show 3 skeleton cards (aria-hidden) and set `aria-busy="true"` on the section |
+| Error | Index fetch fails (only if fetched): the section is replaced with `[home.new.error]` and a "Try again" button; hero, type row and bands still work |
+| Offline | Banner `[offline.banner]`. Cached sections show; uncached links dimmed with text `[offline.needsInternet]`; the Get the app band hides any install action that cannot work offline (see 1.2) and shows "Browse the library" |
+
+At 200% text: hero and bands grow, the type row wraps, every card grid is one column, buttons wrap. Nothing is clipped.
+
+### 1.1a Get the app band: which version shows
+
+The band is always on Home; what is inside it follows the install logic in 1.2 and 1.3 (no new logic):
+
+| Device state | Band title | Action inside |
+|---|---|---|
+| Android/Chromium, `beforeinstallprompt` fired, not installed | `[home.app.title]` | `[install.android.button]`, plus link `[home.cta]` |
+| iPhone/iPad, not standalone, not dismissed in the last 14 days | `[home.app.title]` | `[install.ios.button]` (opens the install sheet) and `[install.dismiss]`, plus link `[home.cta]` |
+| Installed (standalone), dismissed, or no install route | `[home.ready.title]` | Button `[home.cta]` only |
+| Offline and install needs the network | `[home.ready.title]` | Button `[home.cta]`; no install text |
+
+After "Not now": the band switches to the last row in place (no layout jump above it); focus moves to the Home h1; announce `[install.dismissed]` (as 1.3). On Home the floating iOS hint is not shown (the band is the hint); on other pages it is shown as before.
 
 ### 1.2 Install (Android and other Chromium)
 
-Entry: Home install card and footer button. Shown only after `beforeinstallprompt` fires (Chrome requires engagement first). Pip owns the event handling; this is the UX.
+Entry: the Home "Get the app" band (see 1.1a) and the footer button. Shown only after `beforeinstallprompt` fires (Chrome requires engagement first). Pip owns the event handling; this is the UX.
 
 | Step | User | System | Focus / announcement |
 |---|---|---|---|
@@ -63,7 +86,7 @@ Shown when: iOS or iPadOS user agent (including iPadOS reporting as Mac with tou
 
 | Step | User | System | Focus / announcement |
 |---|---|---|---|
-| 1 | Opens Home | Inline card on Home: `[install.ios.title]`, `[install.ios.body]`, button `[install.ios.button]` (opens the sheet), button `[install.dismiss]` | Card is not announced |
+| 1 | Opens Home | Inside the Home "Get the app" band: `[install.ios.title]`, `[install.ios.body]`, button `[install.ios.button]` (opens the sheet), button `[install.dismiss]` | Band is not announced |
 | 2 | Taps "Show me how" | Medium-detent sheet: three numbered steps with Share icon described in text (`[install.ios.step1]` ...), button `[common.close]` | Focus to sheet heading; sheet labelled by its heading |
 | 3 | Closes the sheet | Sheet closes | Focus returns to the "Show me how" button |
 | 4 | Taps "Not now" on the card | Card hides; remember on device for 14 days (`localStorage`) | Focus moves to the Home h1; announce `[install.dismissed]` |
@@ -83,7 +106,8 @@ Non-Safari iOS browsers (16.4+) also have Add to Home Screen from the Share menu
 |---|---|---|---|
 | 1 | Opens Library tab | List of items, newest first; search field at top | Focus to h1 |
 | 2 | Types in "Search the library" | After 250 ms pause, Pagefind results replace the list | Announce `[library.results.count]` ("12 results") once per pause, via `#live-status` |
-| 3 | Picks a type chip | List filters; chip has `aria-pressed` and a check mark | Announce result count |
+| 0 | Arrives from a Home or footer type link (`/library/?type=training`) | The matching tag is already selected, the list is filtered; unknown values fall back to All | Count announced once via `#live-status`; focus to Library h1 |
+| 3 | Picks a type tag (radio styled as `.tag`) | List filters; the selected tag shows a check mark, bold text and the filled style. Keyboard: arrow keys move between tags, as for any radio group | Announce result count |
 | 4 | Taps "Filters" | Sheet (medium) with topic, level, minutes; buttons `[library.filters.apply]`, `[library.filters.reset]`, `[common.close]` | Focus to sheet heading; on apply, sheet closes, focus returns to Filters button, announce count |
 | 5 | Taps a card | Item page | Focus to item h1 |
 
@@ -95,12 +119,15 @@ Non-Safari iOS browsers (16.4+) also have Add to Home Screen from the Share menu
 | Error | Index failed: `[library.error]` and "Try again"; the unfiltered list from the build still shows |
 | Offline | Banner; search runs on the cached index; items not cached dimmed with `[offline.needsInternet]`; tapping one explains why in a toast (and the same text is inline) |
 
-At 200% text: chips wrap onto several lines; cards stack; Filters button is full-width.
+At 200% text: tags wrap onto several lines; the card grid is one column; Filters button is full-width. The editorial header grows; it never clips the h1.
+
+Page header here, and on the item, How it works, Resources and Guide pages, is the editorial header in `sitemap-and-navigation.md` ("Editorial layout spec"). It changes looks only: the focus rule (move focus to the h1 after a route change) and all states are unchanged.
 
 ### 1.5 Item page: read, reflect, download
 
 | Step | User | System |
 |---|---|---|
+| 0 | Lands on the item | Kicker, serif title, outcome box ("You'll leave with"), then the body at a reading width of at most 65 characters | Focus to h1 |
 | 1 | Reads | Body, takeaways |
 | 2 | Writes in reflection box | Saved on this device on blur; status text `[item.reflection.saved]` in `#live-status` |
 | 3 | Taps "Download" on a resource card | Browser download. Label includes type and size |
@@ -411,6 +438,7 @@ The dialog body must be true: "Your proposal is saved" shows only when the owner
 - Target size 2.5.8 and consistent help 3.2.6: Guide and How it works are in the same place in header and footer on every page.
 - Accessible authentication 3.3.8: paste and password managers allowed, no puzzles; Google sign-in is an alternative that needs no typing.
 - Please review: 2.6 (diff), 2.8 (confirm), 2.12 (expired dialog), and the install sheet.
+- Editorial redesign, please review: text contrast on every gradient band and hero (light, dark, increased contrast); the italic `<em>` word (screen readers may add emphasis; the headline must read fine either way); the "Browse by type" `nav` (fourth landmark, Home only); `.tag` radios (selected state not by colour alone, forced colours, arrow keys); black footer focus ring and link contrast; footer link size (44 px); decorative serif numerals on How it works (`aria-hidden`); text at 200% in hero, bands and the footer columns.
 
 ## 4. Wave 3 review: shipped behavior accepted
 
