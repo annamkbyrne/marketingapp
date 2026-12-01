@@ -63,7 +63,7 @@ If Chromium is missing for end-to-end tests, run `npx playwright install chromiu
 
 ## Deploy to Netlify
 
-The full walkthrough, with screens and rollback, is in [`docs/guides/deploy-and-rollback.md`](docs/guides/deploy-and-rollback.md). The short version:
+The full walkthrough, with screens and rollback, is in [`docs/guides/deploy-and-rollback.md`](docs/guides/deploy-and-rollback.md). Before go-live, also work through the [Before go-live checklist](CHANGELOG.md#before-go-live). The short version:
 
 1. **Connect your existing repo** `annamkbyrne/marketingapp` in Netlify. Select **Add new project** → **Import an existing project** → **GitHub**, then choose `annamkbyrne/marketingapp`.
 2. **Check the build settings.** They come from `netlify.toml`:
